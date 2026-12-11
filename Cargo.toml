@@ -1,0 +1,23 @@
+[package]
+name = "fsl-refugio"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+macroquad = "0.4.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
+
+[package.metadata.android]
+package = "com.fsl.refugio"
+label = "FSL: Refugio"
+fullscreen = true
+
+[package.metadata.android.sdk]
+min_sdk_version = 23
+target_sdk_version = 35
