@@ -40,8 +40,8 @@ jobs:
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
           echo "$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_PATH"
 
-      - name: Install cargo-apk
-        run: cargo install cargo-apk --locked
+      - name: Install cargo-quad-apk
+        run: cargo install cargo-quad-apk --locked
 
       - name: Check formatting
         run: cargo fmt --all -- --check
@@ -50,13 +50,13 @@ jobs:
         run: cargo test --locked
 
       - name: Build Android APK (ARM64)
-        run: cargo apk build --release --target aarch64-linux-android
+        run: cargo quad-apk build --release
 
       - name: Locate APK
         id: apk
         shell: bash
         run: |
-          APK_PATH="$(find target -type f -name '*.apk' -print -quit)"
+          APK_PATH="$(find target/android-artifacts/release/apk target -type f -name '*.apk' -print -quit)"
           if [ -z "$APK_PATH" ]; then
             echo "No se encontró ningún APK tras la compilación." >&2
             exit 1
