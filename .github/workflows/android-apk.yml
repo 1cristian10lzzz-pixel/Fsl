@@ -35,6 +35,10 @@ jobs:
             -w /root/src \
             notfl3/cargo-apk bash -lc '
               set -e
+              rustup update stable
+              rustup default stable
+              rustc --version
+              cargo --version
               SDKMANAGER="$(find /opt/android-sdk-linux -type f -name sdkmanager -print -quit)"
               if [ -z "$SDKMANAGER" ]; then
                 echo "No se encontró sdkmanager en la imagen." >&2
