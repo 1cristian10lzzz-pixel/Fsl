@@ -17,8 +17,7 @@ ndk-context = "0.1"
 package_name = "com.fsl.refugio"
 label = "FSL: Refugio"
 fullscreen = true
-
-[package.metadata.android.sdk]
+android_version = 35
 min_sdk_version = 23
 target_sdk_version = 35
 build_targets = ["aarch64-linux-android"]
