@@ -42,6 +42,10 @@ struct Save {
     player: [f32; 2],
     #[serde(default)]
     controls: ControlLayout,
+    #[serde(default)]
+    axe: bool,
+    #[serde(default)]
+    sword: bool,
     cells: Vec<Cell>,
     wood: u32,
     stone: u32,
@@ -118,6 +122,8 @@ impl Game {
             save: Save {
                 player: [32.5 * TILE, 32.5 * TILE],
                 controls: ControlLayout::default(),
+                axe: false,
+                sword: false,
                 cells,
                 wood: 0,
                 stone: 0,
@@ -225,12 +231,14 @@ impl Game {
         cell.depleted = true;
         match cell.resource {
             Some(Resource::Tree) => {
-                self.save.wood += 4;
-                self.notify("Madera +4");
+                let amount = if self.save.axe { 7 } else { 4 };
+                self.save.wood += amount;
+                self.notify(if self.save.axe { "Madera +7 (hacha)" } else { "Madera +4" });
             }
             Some(Resource::Rock) => {
-                self.save.stone += 3;
-                self.notify("Piedra +3");
+                let amount = if self.save.axe { 4 } else { 3 };
+                self.save.stone += amount;
+                self.notify(if self.save.axe { "Piedra +4 (hacha)" } else { "Piedra +3" });
             }
             Some(Resource::BerryBush) => {
                 self.save.berries += 3;
@@ -279,6 +287,32 @@ impl Game {
         true
     }
 
+    fn craft_axe(&mut self) -> bool {
+        if self.save.axe { self.notify("Ya tienes un hacha."); return false; }
+        if self.save.wood < 5 || self.save.stone < 3 {
+            self.notify("Hacha: necesitas 5 madera y 3 piedra.");
+            return false;
+        }
+        self.save.wood -= 5;
+        self.save.stone -= 3;
+        self.save.axe = true;
+        self.notify("Hacha fabricada: ahora recoges mas madera y piedra.");
+        true
+    }
+
+    fn craft_sword(&mut self) -> bool {
+        if self.save.sword { self.notify("Ya tienes una espada."); return false; }
+        if self.save.wood < 3 || self.save.stone < 5 {
+            self.notify("Espada: necesitas 3 madera y 5 piedra.");
+            return false;
+        }
+        self.save.wood -= 3;
+        self.save.stone -= 5;
+        self.save.sword = true;
+        self.notify("Espada fabricada: haces mas daño a las criaturas.");
+        true
+    }
+
     fn eat(&mut self) -> bool {
         if self.save.berries == 0 {
             self.notify("No tienes bayas. Busca un arbusto.");
@@ -302,8 +336,9 @@ impl Game {
             self.notify("No hay criaturas cerca.");
             return false;
         };
-        if self.save.creatures[i].health > 1 {
-            self.save.creatures[i].health -= 1;
+        let damage = if self.save.sword { 2 } else { 1 };
+        if self.save.creatures[i].health > damage {
+            self.save.creatures[i].health -= damage;
             self.notify("Has golpeado a la criatura.");
         } else {
             self.save.creatures.remove(i);
@@ -829,12 +864,14 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             LIGHTGRAY,
         );
         draw_text(
-            "Toca la mochila para cerrar",
+            format!("Hacha: {}   Espada: {}", if game.save.axe { "SI" } else { "NO" }, if game.save.sword { "SI" } else { "NO" }),
             panel.x + 20.0,
-            panel.y + 224.0,
+            panel.y + 192.0,
             15.0,
             LIGHTGRAY,
         );
+        draw_button("CREAR HACHA", Rect::new(panel.x + 18.0, panel.y + 205.0, 138.0, 38.0), false, false);
+        draw_button("CREAR ESPADA", Rect::new(panel.x + 174.0, panel.y + 205.0, 138.0, 38.0), false, false);
     }
     (buttons, joystick, message_rect)
 }
@@ -1027,8 +1064,22 @@ async fn main() {
                     Err(e) => game.save_error = e.to_string(),
                 }
             }
-        } else if game.inventory_open && is_key_pressed(KeyCode::Escape) {
-            game.inventory_open = false;
+        } else if game.inventory_open {
+            if is_key_pressed(KeyCode::Escape) {
+                game.inventory_open = false;
+            } else {
+                let panel_y = h * 0.5 - 130.0;
+                let axe_button = Rect::new(w * 0.5 - 147.0, panel_y + 205.0, 138.0, 38.0);
+                let sword_button = Rect::new(w * 0.5 + 9.0, panel_y + 205.0, 138.0, 38.0);
+                let mut crafted = false;
+                if taps.iter().any(|point| inside(axe_button, *point)) { crafted = game.craft_axe(); }
+                if taps.iter().any(|point| inside(sword_button, *point)) { crafted = game.craft_sword(); }
+                if crafted {
+                    if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
+                        if let Err(error) = fs::write(path, bytes) { game.save_error = error.to_string(); }
+                    }
+                }
+            }
         }
 
         clear_background(Color::new(0.28, 0.43, 0.25, 1.0));
