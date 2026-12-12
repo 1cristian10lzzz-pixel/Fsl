@@ -879,7 +879,7 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         );
     }
     if game.inventory_open {
-        let panel = Rect::new(w * 0.5 - 165.0, h * 0.5 - 130.0, 330.0, 260.0);
+        let panel = Rect::new(w * 0.5 - 190.0, h * 0.5 - 150.0, 380.0, 300.0);
         draw_rectangle(
             panel.x,
             panel.y,
@@ -938,8 +938,9 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         );
         draw_text(
             format!(
-                "Hacha: {}   Espada: {}",
+                "Hacha: {}   Pico: {}   Espada: {}",
                 if game.save.axe { "SI" } else { "NO" },
+                if game.save.pickaxe { "SI" } else { "NO" },
                 if game.save.sword { "SI" } else { "NO" }
             ),
             panel.x + 20.0,
@@ -948,14 +949,20 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             LIGHTGRAY,
         );
         draw_button(
-            "CREAR HACHA",
-            Rect::new(panel.x + 18.0, panel.y + 210.0, 138.0, 34.0),
+            "HACHA",
+            Rect::new(panel.x + 14.0, panel.y + 248.0, 108.0, 36.0),
             false,
             false,
         );
         draw_button(
-            "CREAR ESPADA",
-            Rect::new(panel.x + 174.0, panel.y + 210.0, 138.0, 34.0),
+            "PICO",
+            Rect::new(panel.x + 136.0, panel.y + 248.0, 108.0, 36.0),
+            false,
+            false,
+        );
+        draw_button(
+            "ESPADA",
+            Rect::new(panel.x + 258.0, panel.y + 248.0, 108.0, 36.0),
             false,
             false,
         );
@@ -1217,15 +1224,19 @@ async fn main() {
             if is_key_pressed(KeyCode::Escape) {
                 game.inventory_open = false;
             } else {
-                let panel_y = h * 0.5 - 130.0;
-                let axe_button = Rect::new(w * 0.5 - 147.0, panel_y + 210.0, 138.0, 34.0);
-                let sword_button = Rect::new(w * 0.5 + 9.0, panel_y + 210.0, 138.0, 34.0);
+                let panel_y = h * 0.5 - 150.0;
+                let axe_button = Rect::new(w * 0.5 - 176.0, panel_y + 248.0, 108.0, 36.0);
+                let pickaxe_button = Rect::new(w * 0.5 - 54.0, panel_y + 248.0, 108.0, 36.0);
+                let sword_button = Rect::new(w * 0.5 + 68.0, panel_y + 248.0, 108.0, 36.0);
                 let mut crafted = false;
                 if taps.iter().any(|point| inside(axe_button, *point)) {
-                    crafted = game.craft_axe();
+                    crafted |= game.craft_axe();
+                }
+                if taps.iter().any(|point| inside(pickaxe_button, *point)) {
+                    crafted |= game.craft_pickaxe();
                 }
                 if taps.iter().any(|point| inside(sword_button, *point)) {
-                    crafted = game.craft_sword();
+                    crafted |= game.craft_sword();
                 }
                 if crafted {
                     if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
@@ -1316,6 +1327,17 @@ mod tests {
     }
 
     #[test]
+    fn pickaxe_recipe_unlocks_faster_stone_gathering() {
+        let mut game = Game::new();
+        game.save.wood = 4;
+        game.save.stone = 4;
+        assert!(game.craft_pickaxe());
+        assert!(game.save.pickaxe);
+        assert_eq!(game.save.wood, 0);
+        assert_eq!(game.save.stone, 0);
+    }
+
+    #[test]
     fn old_save_without_control_or_tool_fields_still_loads() {
         let mut value = serde_json::to_value(Game::new().save).unwrap();
         let object = value.as_object_mut().unwrap();
@@ -1323,11 +1345,13 @@ mod tests {
         object.remove("axe");
         object.remove("sword");
         object.remove("pickaxe");
+        object.remove("pickaxe");
         let bytes = serde_json::to_vec(&value).unwrap();
         let loaded = Game::load(&bytes).unwrap();
         assert_eq!(loaded.save.controls.buttons_offset, [0.0, 0.0]);
         assert!(!loaded.save.axe);
         assert!(!loaded.save.sword);
+        assert!(!loaded.save.pickaxe);
         assert!(!loaded.save.pickaxe);
     }
 }
