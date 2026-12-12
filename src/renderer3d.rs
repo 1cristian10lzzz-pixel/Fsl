@@ -163,14 +163,15 @@ pub fn draw_world(save: &Save, night: bool) {
         Color::new(0.22, 0.43, 0.34, 1.0),
     );
 
+    set_default_camera();
     if night {
-        // Oscurecimiento ambiental aproximado, conservando contraste del mundo.
-        draw_cube(
-            vec3(player_x, -0.02, player_z),
-            vec3(0.01, 0.01, 0.01),
-            None,
-            Color::new(0.04, 0.06, 0.15, 0.15),
+        // Tinte nocturno en pantalla; la interfaz se dibuja después y queda legible.
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.025, 0.045, 0.13, 0.34),
         );
     }
-    set_default_camera();
 }
