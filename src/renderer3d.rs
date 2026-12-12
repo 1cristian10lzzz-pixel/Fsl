@@ -2,15 +2,19 @@ use super::{Ground, Resource, Save, MAP_SIZE, TILE};
 use macroquad::prelude::*;
 
 /// Renderiza el mundo de supervivencia como un escenario voxel 3D.
-pub fn draw_world(save: &Save, night: bool) {
+pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
     let player_x = save.player[0] / TILE;
     let player_z = save.player[1] / TILE;
     let px = player_x.floor() as i32;
     let pz = player_z.floor() as i32;
-
+    let horizontal = zoom * pitch.cos();
     let camera = Camera3D {
-        position: vec3(player_x + 8.5, 8.0, player_z + 10.0),
-        target: vec3(player_x, 0.2, player_z),
+        position: vec3(
+            player_x + yaw.sin() * horizontal,
+            1.5 + zoom * pitch.sin(),
+            player_z + yaw.cos() * horizontal,
+        ),
+        target: vec3(player_x, 0.35, player_z),
         up: vec3(0.0, 1.0, 0.0),
         fovy: 52.0,
         ..Default::default()
