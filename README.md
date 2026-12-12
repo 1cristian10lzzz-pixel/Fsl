@@ -1,8 +1,18 @@
-# FSL: Refugio
+# FSL: Refugio — prototipo 3D para Android
 
-Un juego original de supervivencia y construccion en 2D, hecho con Rust y
-Macroquad para escritorio y Android. No utiliza codigo, recursos ni marcas de
-Hytale.
+Juego independiente de supervivencia y construccion desarrollado en Rust + Macroquad.
+Este proyecto no incluye codigo ni recursos propietarios de Hytale.
+
+## Estado de esta rama
+
+- Renderizador voxel 3D ligero con camara en tercera persona y terreno por bloques.
+- Mundo determinista 64x64 con hierba, tierra, agua, arboles, rocas y arbustos.
+- Movimiento, recoleccion, hambre, salud, ciclo dia/noche y criaturas hostiles.
+- Construccion de muros de madera y piedra con colisiones.
+- Guardado local automatico, compatible con partidas antiguas.
+- Controles tactiles con joystick y botones; el grupo de botones y el joystick se pueden mover por separado.
+
+Esta rama es una version de desarrollo. No se declara terminada ni se garantiza un APK hasta que el flujo de GitHub Actions complete las pruebas y la compilacion.
 
 ## Jugar en escritorio
 
@@ -10,35 +20,33 @@ Hytale.
 cargo run --release
 ```
 
-WASD o flechas para moverte; E para recoger recursos cercanos; B para activar
-el modo construccion; 1 y 2 para elegir muros de madera o piedra; clic para
-colocar. F consume una baya y Espacio ataca a criaturas cercanas. Los botones
-en pantalla tambien se pueden pulsar con raton.
+WASD o flechas para moverte; E para recoger; B para activar construccion; 1 y 2 para elegir muro; F para comer; Espacio para atacar. Los botones en pantalla tambien se pueden pulsar con raton.
 
 ## Controles tactiles
 
-Usa el joystick virtual de la esquina inferior izquierda. Los botones de la
-derecha sirven para recoger, abrir la mochila, comer, elegir material, alternar
-el modo construccion y atacar.
+- Joystick: moverse.
+- USAR/COLOCAR: recoger recursos o colocar el muro seleccionado.
+- MOCHILA: ver recursos y costes de construccion.
+- BAYAS: comer y recuperar hambre/salud.
+- MADERA/PIEDRA: seleccionar el material del muro.
+- CONSTRUIR: alternar el modo de construccion.
+- ATACAR: golpear criaturas cercanas.
+- MOVER UI (o tecla L): activa el editor de controles. Arrastra el joystick o el grupo de botones y pulsa GUARDAR UI para salir. La distribucion se guarda en la partida.
 
-## Android
+## Android ARM64
 
-Se necesita Rust con el target `aarch64-linux-android`, Android SDK/NDK y
-`cargo-apk`. Configuracion inicial:
+Se necesita Rust, Android SDK/NDK y cargo-apk:
 
 ```sh
 rustup target add aarch64-linux-android
-cargo install cargo-apk
+cargo install cargo-apk --locked
 cargo apk build --release --target aarch64-linux-android
 ```
 
-El APK se genera en `target/release/apk/fsl-refugio.apk`.
+El flujo **Android ARM64 APK** ejecuta formato, tests y compilacion. Si termina correctamente, publica el APK como artefacto descargable en GitHub Actions.
 
-## Caracteristicas
+## Sistemas actuales y objetivos
 
-- Mundo de bosque generado de forma determinista con claros, agua y recursos.
-- Recoleccion de madera, piedra y bayas; salud, hambre y ciclo de dia/noche.
-- Fabricacion y colocacion de muros de madera/piedra, con colisiones.
-- Criaturas nocturnas que persiguen al jugador y pueden ser repelidas.
-- Guardado local automatico al recoger, construir y recibir dano.
-- Interfaz adaptable, joystick virtual y botones tactiles.
+**Ya implementados:** mundo 3D voxel basico, camara tercera persona, exploracion, recoleccion, recursos, supervivencia, enemigos nocturnos, combate basico, construccion de muros, inventario visual, guardado y controles movibles.
+
+**Pendiente para una version mas completa:** camara tactil orbital, herramientas y durabilidad, mas recetas y estaciones, mas bloques y biomas, animaciones, audio, mejores modelos/iluminacion, chunks optimizados, pruebas en dispositivos reales y pulido de rendimiento.
