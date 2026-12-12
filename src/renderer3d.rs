@@ -1,0 +1,172 @@
+use macroquad::prelude::*;
+use super::{Ground, Resource, Save, MAP_SIZE, TILE};
+
+/// Renderiza el mundo de supervivencia como un escenario voxel 3D.
+pub fn draw_world(save: &Save, night: bool) {
+    let player_x = save.player[0] / TILE;
+    let player_z = save.player[1] / TILE;
+    let px = player_x.floor() as i32;
+    let pz = player_z.floor() as i32;
+
+    let camera = Camera3D {
+        position: vec3(player_x + 8.5, 8.0, player_z + 10.0),
+        target: vec3(player_x, 0.2, player_z),
+        up: vec3(0.0, 1.0, 0.0),
+        fovy: 52.0,
+        ..Default::default()
+    };
+    set_camera(&camera);
+
+    // Terreno visible alrededor del jugador: limita los cubos para móviles.
+    for z in (pz - 14).max(0)..(pz + 15).min(MAP_SIZE as i32) {
+        for x in (px - 14).max(0)..(px + 15).min(MAP_SIZE as i32) {
+            let idx = z as usize * MAP_SIZE + x as usize;
+            let cell = save.cells[idx];
+            let center = vec3(x as f32 + 0.5, -0.12, z as f32 + 0.5);
+            let ground_color = match cell.ground {
+                Ground::Grass => {
+                    if (x * 13 + z * 7) % 5 == 0 {
+                        Color::new(0.25, 0.43, 0.22, 1.0)
+                    } else {
+                        Color::new(0.34, 0.53, 0.27, 1.0)
+                    }
+                }
+                Ground::Dirt => Color::new(0.48, 0.37, 0.24, 1.0),
+                Ground::Water => Color::new(0.12, 0.34, 0.52, 1.0),
+            };
+            draw_cube(center, vec3(1.0, 0.24, 1.0), None, ground_color);
+            if cell.ground == Ground::Water {
+                draw_cube(
+                    vec3(x as f32 + 0.5, 0.015, z as f32 + 0.5),
+                    vec3(0.92, 0.035, 0.92),
+                    None,
+                    Color::new(0.22, 0.53, 0.69, 0.82),
+                );
+            }
+
+            if !cell.depleted {
+                match cell.resource {
+                    Some(Resource::Tree) => {
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.58, z as f32 + 0.5),
+                            vec3(0.22, 1.15, 0.22),
+                            None,
+                            Color::new(0.35, 0.22, 0.12, 1.0),
+                        );
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 1.45, z as f32 + 0.5),
+                            vec3(0.95, 1.05, 0.95),
+                            None,
+                            Color::new(0.12, 0.34, 0.17, 1.0),
+                        );
+                        draw_cube(
+                            vec3(x as f32 + 0.18, 1.12, z as f32 + 0.5),
+                            vec3(0.58, 0.58, 0.58),
+                            None,
+                            Color::new(0.17, 0.42, 0.20, 1.0),
+                        );
+                    }
+                    Some(Resource::Rock) => {
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.28, z as f32 + 0.5),
+                            vec3(0.66, 0.56, 0.62),
+                            None,
+                            Color::new(0.55, 0.58, 0.57, 1.0),
+                        );
+                        draw_cube(
+                            vec3(x as f32 + 0.38, 0.55, z as f32 + 0.48),
+                            vec3(0.30, 0.24, 0.32),
+                            None,
+                            Color::new(0.70, 0.72, 0.68, 1.0),
+                        );
+                    }
+                    Some(Resource::BerryBush) => {
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.30, z as f32 + 0.5),
+                            vec3(0.72, 0.52, 0.72),
+                            None,
+                            Color::new(0.13, 0.37, 0.19, 1.0),
+                        );
+                        for (bx, bz) in [(0.28, 0.32), (0.68, 0.60), (0.50, 0.76)] {
+                            draw_cube(
+                                vec3(x as f32 + bx, 0.57, z as f32 + bz),
+                                vec3(0.12, 0.12, 0.12),
+                                None,
+                                Color::new(0.88, 0.18, 0.23, 1.0),
+                            );
+                        }
+                    }
+                    None => {}
+                }
+            }
+
+            if let Some(wall) = save.walls.iter().find(|w| w[0] as i32 == x && w[1] as i32 == z) {
+                let color = if wall[2] == 0 {
+                    Color::new(0.48, 0.29, 0.15, 1.0)
+                } else {
+                    Color::new(0.52, 0.56, 0.57, 1.0)
+                };
+                draw_cube(
+                    vec3(x as f32 + 0.5, 0.55, z as f32 + 0.5),
+                    vec3(0.92, 1.1, 0.92),
+                    None,
+                    color,
+                );
+                draw_cube_wires(
+                    vec3(x as f32 + 0.5, 0.55, z as f32 + 0.5),
+                    vec3(0.92, 1.1, 0.92),
+                    BLACK,
+                );
+            }
+        }
+    }
+
+    for creature in &save.creatures {
+        let x = creature.x / TILE;
+        let z = creature.y / TILE;
+        if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+            draw_cube(
+                vec3(x, 0.48, z),
+                vec3(0.58, 0.86, 0.58),
+                None,
+                Color::new(0.20, 0.12, 0.24, 1.0),
+            );
+            draw_cube(
+                vec3(x - 0.13, 0.65, z - 0.28),
+                vec3(0.09, 0.09, 0.05),
+                None,
+                Color::new(1.0, 0.18, 0.12, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.13, 0.65, z - 0.28),
+                vec3(0.09, 0.09, 0.05),
+                None,
+                Color::new(1.0, 0.18, 0.12, 1.0),
+            );
+        }
+    }
+
+    draw_cube(
+        vec3(player_x, 0.62, player_z),
+        vec3(0.48, 1.12, 0.48),
+        None,
+        Color::new(0.78, 0.62, 0.42, 1.0),
+    );
+    draw_cube(
+        vec3(player_x, 0.92, player_z),
+        vec3(0.58, 0.48, 0.58),
+        None,
+        Color::new(0.22, 0.43, 0.34, 1.0),
+    );
+
+    if night {
+        // Oscurecimiento ambiental aproximado, conservando contraste del mundo.
+        draw_cube(
+            vec3(player_x, -0.02, player_z),
+            vec3(0.01, 0.01, 0.01),
+            None,
+            Color::new(0.04, 0.06, 0.15, 0.15),
+        );
+    }
+    set_default_camera();
+}
