@@ -14,7 +14,7 @@ jni = "0.21"
 ndk-context = "0.1"
 
 [package.metadata.android]
-package = "com.fsl.refugio"
+package_name = "com.fsl.refugio"
 label = "FSL: Refugio"
 fullscreen = true
 
