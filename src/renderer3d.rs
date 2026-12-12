@@ -37,6 +37,8 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 }
                 Ground::Dirt => Color::new(0.48, 0.37, 0.24, 1.0),
                 Ground::Water => Color::new(0.12, 0.34, 0.52, 1.0),
+                Ground::Sand => Color::new(0.72, 0.62, 0.38, 1.0),
+                Ground::Snow => Color::new(0.78, 0.84, 0.90, 1.0),
             };
             draw_cube(center, vec3(1.0, 0.24, 1.0), None, ground_color);
             if cell.ground == Ground::Water {
