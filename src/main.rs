@@ -21,6 +21,8 @@ enum Ground {
     Grass,
     Dirt,
     Water,
+    Sand,
+    Snow,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -106,6 +108,10 @@ impl Game {
                     || (x > 12 && x < 17 && y > 42 && y < 49)
                 {
                     Ground::Water
+                } else if x < 10 {
+                    Ground::Sand
+                } else if x > 53 {
+                    Ground::Snow
                 } else if n.is_multiple_of(11) {
                     Ground::Dirt
                 } else {
@@ -578,6 +584,8 @@ fn draw_scene(game: &Game, camera: Vec2) {
                 Ground::Grass => Color::new(0.34, 0.54, 0.29, 1.0),
                 Ground::Dirt => Color::new(0.51, 0.43, 0.28, 1.0),
                 Ground::Water => Color::new(0.20, 0.42, 0.53, 1.0),
+                Ground::Sand => Color::new(0.72, 0.63, 0.39, 1.0),
+                Ground::Snow => Color::new(0.78, 0.84, 0.88, 1.0),
             };
             draw_rectangle(screen.x, screen.y, TILE + 1.0, TILE + 1.0, base);
             match cell.resource.filter(|_| !cell.depleted) {
@@ -1274,6 +1282,8 @@ mod tests {
             .cells
             .iter()
             .any(|cell| cell.resource == Some(Resource::Rock)));
+        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Sand));
+        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Snow));
     }
 
     #[test]
