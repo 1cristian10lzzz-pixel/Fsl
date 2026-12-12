@@ -33,7 +33,7 @@ jobs:
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/root/src" \
             -w /root/src \
-            notfl3/cargo-apk cargo quad-apk build --release
+            notfl3/cargo-apk bash -lc '              SDKMANAGER="$(find /opt/android-sdk-linux -type f -name sdkmanager -print -quit)";               if [ -z "$SDKMANAGER" ]; then echo "No se encontró sdkmanager en la imagen." >&2; exit 1; fi;               yes | "$SDKMANAGER" --sdk_root=/opt/android-sdk-linux --licenses >/dev/null;               yes | "$SDKMANAGER" --sdk_root=/opt/android-sdk-linux "platforms;android-35";               cargo quad-apk build --release            '
 
       - name: Locate APK
         id: apk
