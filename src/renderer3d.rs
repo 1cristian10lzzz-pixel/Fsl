@@ -1,5 +1,5 @@
-use macroquad::prelude::*;
 use super::{Ground, Resource, Save, MAP_SIZE, TILE};
+use macroquad::prelude::*;
 
 /// Renderiza el mundo de supervivencia como un escenario voxel 3D.
 pub fn draw_world(save: &Save, night: bool) {
@@ -100,7 +100,11 @@ pub fn draw_world(save: &Save, night: bool) {
                 }
             }
 
-            if let Some(wall) = save.walls.iter().find(|w| w[0] as i32 == x && w[1] as i32 == z) {
+            if let Some(wall) = save
+                .walls
+                .iter()
+                .find(|w| w[0] as i32 == x && w[1] as i32 == z)
+            {
                 let color = if wall[2] == 0 {
                     Color::new(0.48, 0.29, 0.15, 1.0)
                 } else {
