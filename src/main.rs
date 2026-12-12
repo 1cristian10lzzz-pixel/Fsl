@@ -1160,7 +1160,9 @@ async fn main() {
                 }
                 if crafted {
                     if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
-                        if let Err(error) = fs::write(path, bytes) { game.save_error = error.to_string(); }
+                        if let Err(error) = fs::write(path, bytes) {
+                            game.save_error = error.to_string();
+                        }
                     }
                 }
             }
