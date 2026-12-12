@@ -866,11 +866,11 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         draw_text(
             format!("Hacha: {}   Espada: {}", if game.save.axe { "SI" } else { "NO" }, if game.save.sword { "SI" } else { "NO" }),
             panel.x + 20.0,
-            panel.y + 192.0,
+            panel.y + 188.0,
             15.0,
             LIGHTGRAY,
         );
-        draw_button("CREAR HACHA", Rect::new(panel.x + 18.0, panel.y + 205.0, 138.0, 38.0), false, false);
+        draw_button("CREAR HACHA", Rect::new(panel.x + 18.0, panel.y + 210.0, 138.0, 34.0), false, false);
         draw_button("CREAR ESPADA", Rect::new(panel.x + 174.0, panel.y + 205.0, 138.0, 38.0), false, false);
     }
     (buttons, joystick, message_rect)
@@ -1069,8 +1069,8 @@ async fn main() {
                 game.inventory_open = false;
             } else {
                 let panel_y = h * 0.5 - 130.0;
-                let axe_button = Rect::new(w * 0.5 - 147.0, panel_y + 205.0, 138.0, 38.0);
-                let sword_button = Rect::new(w * 0.5 + 9.0, panel_y + 205.0, 138.0, 38.0);
+                let axe_button = Rect::new(w * 0.5 - 147.0, panel_y + 210.0, 138.0, 34.0);
+                let sword_button = Rect::new(w * 0.5 + 9.0, panel_y + 210.0, 138.0, 34.0);
                 let mut crafted = false;
                 if taps.iter().any(|point| inside(axe_button, *point)) { crafted = game.craft_axe(); }
                 if taps.iter().any(|point| inside(sword_button, *point)) { crafted = game.craft_sword(); }
@@ -1143,5 +1143,34 @@ mod tests {
         let loaded = Game::load(&bytes).unwrap();
         assert_eq!(loaded.save.wood, 17);
         assert_eq!(loaded.save.player, [240.0, 480.0]);
+    }
+
+    #[test]
+    fn axe_and_sword_recipes_consume_materials_and_unlock_bonuses() {
+        let mut game = Game::new();
+        game.save.wood = 8;
+        game.save.stone = 8;
+        assert!(game.craft_axe());
+        assert!(game.save.axe);
+        assert_eq!(game.save.wood, 3);
+        assert_eq!(game.save.stone, 5);
+        assert!(game.craft_sword());
+        assert!(game.save.sword);
+        assert_eq!(game.save.wood, 0);
+        assert_eq!(game.save.stone, 0);
+    }
+
+    #[test]
+    fn old_save_without_control_or_tool_fields_still_loads() {
+        let mut value = serde_json::to_value(Game::new().save).unwrap();
+        let object = value.as_object_mut().unwrap();
+        object.remove("controls");
+        object.remove("axe");
+        object.remove("sword");
+        let bytes = serde_json::to_vec(&value).unwrap();
+        let loaded = Game::load(&bytes).unwrap();
+        assert_eq!(loaded.save.controls.buttons_offset, [0.0, 0.0]);
+        assert!(!loaded.save.axe);
+        assert!(!loaded.save.sword);
     }
 }
