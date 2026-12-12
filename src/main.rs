@@ -961,7 +961,7 @@ async fn main() {
         }
 
         clear_background(Color::new(0.28, 0.43, 0.25, 1.0));
-        draw_scene(&game, camera);
+        renderer3d::draw_world(&game.save, game.is_night());
         draw_ui(&game, pointer, pressed);
         next_frame().await;
     }
