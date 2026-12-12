@@ -1355,13 +1355,11 @@ mod tests {
         object.remove("axe");
         object.remove("sword");
         object.remove("pickaxe");
-        object.remove("pickaxe");
         let bytes = serde_json::to_vec(&value).unwrap();
         let loaded = Game::load(&bytes).unwrap();
         assert_eq!(loaded.save.controls.buttons_offset, [0.0, 0.0]);
         assert!(!loaded.save.axe);
         assert!(!loaded.save.sword);
-        assert!(!loaded.save.pickaxe);
         assert!(!loaded.save.pickaxe);
     }
 }
