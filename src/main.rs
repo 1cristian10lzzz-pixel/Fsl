@@ -66,7 +66,10 @@ struct ControlLayout {
 
 impl Default for ControlLayout {
     fn default() -> Self {
-        Self { buttons_offset: [0.0, 0.0], joystick_offset: [0.0, 0.0] }
+        Self {
+            buttons_offset: [0.0, 0.0],
+            joystick_offset: [0.0, 0.0],
+        }
     }
 }
 
@@ -233,12 +236,20 @@ impl Game {
             Some(Resource::Tree) => {
                 let amount = if self.save.axe { 7 } else { 4 };
                 self.save.wood += amount;
-                self.notify(if self.save.axe { "Madera +7 (hacha)" } else { "Madera +4" });
+                self.notify(if self.save.axe {
+                    "Madera +7 (hacha)"
+                } else {
+                    "Madera +4"
+                });
             }
             Some(Resource::Rock) => {
                 let amount = if self.save.axe { 4 } else { 3 };
                 self.save.stone += amount;
-                self.notify(if self.save.axe { "Piedra +4 (hacha)" } else { "Piedra +3" });
+                self.notify(if self.save.axe {
+                    "Piedra +4 (hacha)"
+                } else {
+                    "Piedra +3"
+                });
             }
             Some(Resource::BerryBush) => {
                 self.save.berries += 3;
@@ -288,7 +299,10 @@ impl Game {
     }
 
     fn craft_axe(&mut self) -> bool {
-        if self.save.axe { self.notify("Ya tienes un hacha."); return false; }
+        if self.save.axe {
+            self.notify("Ya tienes un hacha.");
+            return false;
+        }
         if self.save.wood < 5 || self.save.stone < 3 {
             self.notify("Hacha: necesitas 5 madera y 3 piedra.");
             return false;
@@ -301,7 +315,10 @@ impl Game {
     }
 
     fn craft_sword(&mut self) -> bool {
-        if self.save.sword { self.notify("Ya tienes una espada."); return false; }
+        if self.save.sword {
+            self.notify("Ya tienes una espada.");
+            return false;
+        }
         if self.save.wood < 3 || self.save.stone < 5 {
             self.notify("Espada: necesitas 3 madera y 5 piedra.");
             return false;
@@ -723,7 +740,10 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
 
     let size = if w < 520.0 { 62.0 } else { 76.0 };
     let gap = 8.0;
-    let buttons_offset = vec2(game.save.controls.buttons_offset[0], game.save.controls.buttons_offset[1]);
+    let buttons_offset = vec2(
+        game.save.controls.buttons_offset[0],
+        game.save.controls.buttons_offset[1],
+    );
     let x = w - size - 16.0 + buttons_offset.x;
     let y = h - size - 18.0 + buttons_offset.y;
     let buttons = vec![
@@ -754,8 +774,16 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         draw_button(labels[i], *rect, pressed && inside(*rect, pointer), i == 0);
     }
 
-    let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
-    let joystick = Rect::new(18.0 + joystick_offset.x, h - 168.0 + joystick_offset.y, 142.0, 142.0);
+    let joystick_offset = vec2(
+        game.save.controls.joystick_offset[0],
+        game.save.controls.joystick_offset[1],
+    );
+    let joystick = Rect::new(
+        18.0 + joystick_offset.x,
+        h - 168.0 + joystick_offset.y,
+        142.0,
+        142.0,
+    );
     draw_circle(
         joystick.x + joystick.w / 2.0,
         joystick.y + joystick.h / 2.0,
@@ -776,7 +804,16 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         Color::new(0.94, 0.85, 0.61, 0.70),
     );
     let edit_rect = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
-    draw_button(if game.layout_mode { "GUARDAR UI" } else { "MOVER UI" }, edit_rect, false, game.layout_mode);
+    draw_button(
+        if game.layout_mode {
+            "GUARDAR UI"
+        } else {
+            "MOVER UI"
+        },
+        edit_rect,
+        false,
+        game.layout_mode,
+    );
     let message_rect = Rect::new(w * 0.5 - 190.0, 140.0, 380.0, 38.0);
     if game.message_timer > 0.0 {
         draw_rectangle(
@@ -864,14 +901,23 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             LIGHTGRAY,
         );
         draw_text(
-            format!("Hacha: {}   Espada: {}", if game.save.axe { "SI" } else { "NO" }, if game.save.sword { "SI" } else { "NO" }),
+            format!(
+                "Hacha: {}   Espada: {}",
+                if game.save.axe { "SI" } else { "NO" },
+                if game.save.sword { "SI" } else { "NO" }
+            ),
             panel.x + 20.0,
             panel.y + 188.0,
             15.0,
             LIGHTGRAY,
         );
         draw_button("CREAR HACHA", Rect::new(panel.x + 18.0, panel.y + 210.0, 138.0, 34.0), false, false);
-        draw_button("CREAR ESPADA", Rect::new(panel.x + 174.0, panel.y + 205.0, 138.0, 38.0), false, false);
+        draw_button(
+            "CREAR ESPADA",
+            Rect::new(panel.x + 174.0, panel.y + 210.0, 138.0, 34.0),
+            false,
+            false,
+        );
     }
     (buttons, joystick, message_rect)
 }
@@ -921,7 +967,12 @@ async fn main() {
         }
 
         let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
-        let joystick_rect = Rect::new(18.0 + joystick_offset.x, h - 168.0 + joystick_offset.y, 142.0, 142.0);
+        let joystick_rect = Rect::new(
+            18.0 + joystick_offset.x,
+            h - 168.0 + joystick_offset.y,
+            142.0,
+            142.0,
+        );
         let mut pointer = vec2(mouse_position().0, mouse_position().1);
         let mut pressed = is_mouse_button_pressed(MouseButton::Left);
         let mut pointer_down = is_mouse_button_down(MouseButton::Left);
@@ -939,7 +990,10 @@ async fn main() {
                 taps.push(touch.position);
             }
             if inside(joystick_rect, touch.position) {
-                let center = vec2(joystick_rect.x + joystick_rect.w / 2.0, joystick_rect.y + joystick_rect.h / 2.0);
+                let center = vec2(
+                    joystick_rect.x + joystick_rect.w / 2.0,
+                    joystick_rect.y + joystick_rect.h / 2.0,
+                );
                 joystick_vector = ((touch.position - center) / 57.0).clamp_length_max(1.0);
             }
         }
@@ -973,14 +1027,22 @@ async fn main() {
         if hit_edit_layout || is_key_pressed(KeyCode::L) {
             game.layout_mode = !game.layout_mode;
             game.dragging_layout = 0;
-            game.notify(if game.layout_mode { "Arrastra el joystick o el grupo de botones. Pulsa GUARDAR UI al terminar." } else { "Distribucion de controles guardada." });
+            game.notify(if game.layout_mode {
+                "Arrastra el joystick o el grupo de botones. Pulsa GUARDAR UI al terminar."
+            } else {
+                "Distribucion de controles guardada."
+            });
         }
         if game.layout_mode {
             if pressed && !hit_edit_layout {
                 if taps.iter().any(|point| inside(joystick_rect, *point)) {
                     game.dragging_layout = 1;
                     game.last_pointer = pointer;
-                } else if taps.iter().any(|point| [action, inventory, food, material, fight, mode].iter().any(|r| inside(*r, *point))) {
+                } else if taps.iter().any(|point| {
+                    [action, inventory, food, material, fight, mode]
+                        .iter()
+                        .any(|r| inside(*r, *point))
+                }) {
                     game.dragging_layout = 2;
                     game.last_pointer = pointer;
                 }
@@ -988,18 +1050,30 @@ async fn main() {
             if pointer_down && game.dragging_layout != 0 {
                 let delta = pointer - game.last_pointer;
                 if game.dragging_layout == 1 {
-                    game.save.controls.joystick_offset[0] = (game.save.controls.joystick_offset[0] + delta.x).clamp(-w + 150.0, w - 150.0);
-                    game.save.controls.joystick_offset[1] = (game.save.controls.joystick_offset[1] + delta.y).clamp(-h + 180.0, h - 180.0);
+                    game.save.controls.joystick_offset[0] = (game.save.controls.joystick_offset[0]
+                        + delta.x)
+                        .clamp(-w + 150.0, w - 150.0);
+                    game.save.controls.joystick_offset[1] = (game.save.controls.joystick_offset[1]
+                        + delta.y)
+                        .clamp(-h + 180.0, h - 180.0);
                 } else {
-                    game.save.controls.buttons_offset[0] = (game.save.controls.buttons_offset[0] + delta.x).clamp(-w + 160.0, w - 160.0);
-                    game.save.controls.buttons_offset[1] = (game.save.controls.buttons_offset[1] + delta.y).clamp(-h + 220.0, h - 220.0);
+                    game.save.controls.buttons_offset[0] = (game.save.controls.buttons_offset[0]
+                        + delta.x)
+                        .clamp(-w + 160.0, w - 160.0);
+                    game.save.controls.buttons_offset[1] = (game.save.controls.buttons_offset[1]
+                        + delta.y)
+                        .clamp(-h + 220.0, h - 220.0);
                 }
                 game.last_pointer = pointer;
             }
-            if !pointer_down { game.dragging_layout = 0; }
+            if !pointer_down {
+                game.dragging_layout = 0;
+            }
             if game.dragging_layout != 0 {
                 if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
-                    if let Err(error) = fs::write(path, bytes) { game.save_error = error.to_string(); }
+                    if let Err(error) = fs::write(path, bytes) {
+                        game.save_error = error.to_string();
+                    }
                 }
             }
         } else {
@@ -1072,8 +1146,12 @@ async fn main() {
                 let axe_button = Rect::new(w * 0.5 - 147.0, panel_y + 210.0, 138.0, 34.0);
                 let sword_button = Rect::new(w * 0.5 + 9.0, panel_y + 210.0, 138.0, 34.0);
                 let mut crafted = false;
-                if taps.iter().any(|point| inside(axe_button, *point)) { crafted = game.craft_axe(); }
-                if taps.iter().any(|point| inside(sword_button, *point)) { crafted = game.craft_sword(); }
+                if taps.iter().any(|point| inside(axe_button, *point)) {
+                    crafted = game.craft_axe();
+                }
+                if taps.iter().any(|point| inside(sword_button, *point)) {
+                    crafted = game.craft_sword();
+                }
                 if crafted {
                     if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
                         if let Err(error) = fs::write(path, bytes) { game.save_error = error.to_string(); }
