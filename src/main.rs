@@ -40,6 +40,8 @@ struct Creature {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Save {
     player: [f32; 2],
+    #[serde(default)]
+    controls: ControlLayout,
     cells: Vec<Cell>,
     wood: u32,
     stone: u32,
@@ -49,6 +51,19 @@ struct Save {
     walls: Vec<[i16; 3]>,
     creatures: Vec<Creature>,
     elapsed: f32,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(default)]
+struct ControlLayout {
+    buttons_offset: [f32; 2],
+    joystick_offset: [f32; 2],
+}
+
+impl Default for ControlLayout {
+    fn default() -> Self {
+        Self { buttons_offset: [0.0, 0.0], joystick_offset: [0.0, 0.0] }
+    }
 }
 
 struct Game {
@@ -61,6 +76,9 @@ struct Game {
     save_error: String,
     attack_cooldown: f32,
     save_timer: f32,
+    layout_mode: bool,
+    dragging_layout: u8,
+    last_pointer: Vec2,
 }
 
 impl Game {
@@ -99,6 +117,7 @@ impl Game {
         Self {
             save: Save {
                 player: [32.5 * TILE, 32.5 * TILE],
+                controls: ControlLayout::default(),
                 cells,
                 wood: 0,
                 stone: 0,
@@ -117,6 +136,9 @@ impl Game {
             save_error: String::new(),
             attack_cooldown: 0.0,
             save_timer: 0.0,
+            layout_mode: false,
+            dragging_layout: 0,
+            last_pointer: Vec2::ZERO,
         }
     }
 
@@ -139,6 +161,9 @@ impl Game {
             save_error: String::new(),
             attack_cooldown: 0.0,
             save_timer: 0.0,
+            layout_mode: false,
+            dragging_layout: 0,
+            last_pointer: Vec2::ZERO,
         })
     }
 
@@ -663,8 +688,9 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
 
     let size = if w < 520.0 { 62.0 } else { 76.0 };
     let gap = 8.0;
-    let x = w - size - 16.0;
-    let y = h - size - 18.0;
+    let buttons_offset = vec2(game.save.controls.buttons_offset[0], game.save.controls.buttons_offset[1]);
+    let x = w - size - 16.0 + buttons_offset.x;
+    let y = h - size - 18.0 + buttons_offset.y;
     let buttons = vec![
         Rect::new(x, y, size, size),
         Rect::new(x - size - gap, y, size, size),
@@ -693,7 +719,8 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         draw_button(labels[i], *rect, pressed && inside(*rect, pointer), i == 0);
     }
 
-    let joystick = Rect::new(18.0, h - 168.0, 142.0, 142.0);
+    let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
+    let joystick = Rect::new(18.0 + joystick_offset.x, h - 168.0 + joystick_offset.y, 142.0, 142.0);
     draw_circle(
         joystick.x + joystick.w / 2.0,
         joystick.y + joystick.h / 2.0,
@@ -713,7 +740,9 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         9.0,
         Color::new(0.94, 0.85, 0.61, 0.70),
     );
-    let message_rect = Rect::new(w * 0.5 - 190.0, 95.0, 380.0, 38.0);
+    let edit_rect = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
+    draw_button(if game.layout_mode { "GUARDAR UI" } else { "MOVER UI" }, edit_rect, false, game.layout_mode);
+    let message_rect = Rect::new(w * 0.5 - 190.0, 140.0, 380.0, 38.0);
     if game.message_timer > 0.0 {
         draw_rectangle(
             message_rect.x,
@@ -838,7 +867,7 @@ async fn main() {
         let dt = get_frame_time().min(0.05);
         let w = screen_width();
         let h = screen_height();
-        let camera = vec2(game.save.player[0], game.save.player[1]);
+        let _camera = vec2(game.save.player[0], game.save.player[1]);
 
         let mut movement = vec2(0.0, 0.0);
         if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) {
@@ -856,6 +885,7 @@ async fn main() {
 
         let mut pointer = vec2(mouse_position().0, mouse_position().1);
         let mut pressed = is_mouse_button_pressed(MouseButton::Left);
+        let mut pointer_down = is_mouse_button_down(MouseButton::Left);
         let mut taps = Vec::new();
         if pressed {
             taps.push(pointer);
@@ -864,22 +894,24 @@ async fn main() {
         for touch in touches() {
             pointer = touch.position;
             let is_start = touch.phase == TouchPhase::Started;
+            pointer_down = true;
             pressed |= is_start;
             if is_start {
                 taps.push(touch.position);
             }
-            if touch.position.x < 190.0 && touch.position.y > h - 205.0 {
-                let center = vec2(89.0, h - 97.0);
-                joystick_vector = (touch.position - center).clamp_length_max(1.0);
+            if inside(joystick_rect, touch.position) {
+                let center = vec2(joystick_rect.x + joystick_rect.w / 2.0, joystick_rect.y + joystick_rect.h / 2.0);
+                joystick_vector = ((touch.position - center) / 57.0).clamp_length_max(1.0);
             }
         }
-        if joystick_vector.length_squared() > 0.0 {
+        if joystick_vector.length_squared() > 0.0 && !game.layout_mode {
             movement = joystick_vector;
         }
 
         let button_size = if w < 520.0 { 62.0 } else { 76.0 };
-        let bx = w - button_size - 16.0;
-        let by = h - button_size - 18.0;
+        let buttons_offset = vec2(game.save.controls.buttons_offset[0], game.save.controls.buttons_offset[1]);
+        let bx = w - button_size - 16.0 + buttons_offset.x;
+        let by = h - button_size - 18.0 + buttons_offset.y;
         let gap = 8.0;
         let action = Rect::new(bx, by, button_size, button_size);
         let inventory = Rect::new(bx - button_size - gap, by, button_size, button_size);
@@ -897,6 +929,40 @@ async fn main() {
             button_size,
             button_size,
         );
+        let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
+        let joystick_rect = Rect::new(18.0 + joystick_offset.x, h - 168.0 + joystick_offset.y, 142.0, 142.0);
+        let edit_layout = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
+        let hit_edit_layout = taps.iter().any(|point| inside(edit_layout, *point));
+        if hit_edit_layout || is_key_pressed(KeyCode::L) {
+            game.layout_mode = !game.layout_mode;
+            game.dragging_layout = 0;
+            game.notify(if game.layout_mode { "Arrastra el joystick o el grupo de botones. Pulsa GUARDAR UI al terminar." } else { "Distribucion de controles guardada." });
+        }
+        if game.layout_mode {
+            if pressed && !hit_edit_layout {
+                if taps.iter().any(|point| inside(joystick_rect, *point)) {
+                    game.dragging_layout = 1;
+                    game.last_pointer = pointer;
+                } else if taps.iter().any(|point| [action, inventory, food, material, fight, mode].iter().any(|r| inside(*r, *point))) {
+                    game.dragging_layout = 2;
+                    game.last_pointer = pointer;
+                }
+            }
+            if pointer_down && game.dragging_layout != 0 {
+                let delta = pointer - game.last_pointer;
+                if game.dragging_layout == 1 {
+                    game.save.controls.joystick_offset[0] = (game.save.controls.joystick_offset[0] + delta.x).clamp(-w + 150.0, w - 150.0);
+                    game.save.controls.joystick_offset[1] = (game.save.controls.joystick_offset[1] + delta.y).clamp(-h + 180.0, h - 180.0);
+                } else {
+                    game.save.controls.buttons_offset[0] = (game.save.controls.buttons_offset[0] + delta.x).clamp(-w + 160.0, w - 160.0);
+                    game.save.controls.buttons_offset[1] = (game.save.controls.buttons_offset[1] + delta.y).clamp(-h + 220.0, h - 220.0);
+                }
+                game.last_pointer = pointer;
+            }
+            if !pointer_down { game.dragging_layout = 0; }
+        } else {
+            game.dragging_layout = 0;
+        }
         let hit_action = taps.iter().any(|point| inside(action, *point));
         let hit_inventory = taps.iter().any(|point| inside(inventory, *point));
         let hit_food = taps.iter().any(|point| inside(food, *point));
@@ -906,7 +972,7 @@ async fn main() {
         if hit_inventory {
             game.inventory_open = !game.inventory_open;
         }
-        if !game.inventory_open {
+        if !game.inventory_open && !game.layout_mode {
             let mut dirty = false;
             if is_key_pressed(KeyCode::B) {
                 game.build_mode = !game.build_mode;
@@ -956,7 +1022,7 @@ async fn main() {
                     Err(e) => game.save_error = e.to_string(),
                 }
             }
-        } else if is_key_pressed(KeyCode::Escape) {
+        } else if game.inventory_open && is_key_pressed(KeyCode::Escape) {
             game.inventory_open = false;
         }
 
