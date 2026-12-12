@@ -46,6 +46,8 @@ struct Save {
     axe: bool,
     #[serde(default)]
     sword: bool,
+    #[serde(default)]
+    pickaxe: bool,
     cells: Vec<Cell>,
     wood: u32,
     stone: u32,
@@ -86,6 +88,11 @@ struct Game {
     layout_mode: bool,
     dragging_layout: u8,
     last_pointer: Vec2,
+    camera_yaw: f32,
+    camera_pitch: f32,
+    camera_zoom: f32,
+    camera_dragging: bool,
+    last_pinch_distance: f32,
 }
 
 impl Game {
@@ -127,6 +134,7 @@ impl Game {
                 controls: ControlLayout::default(),
                 axe: false,
                 sword: false,
+                pickaxe: false,
                 cells,
                 wood: 0,
                 stone: 0,
@@ -148,6 +156,11 @@ impl Game {
             layout_mode: false,
             dragging_layout: 0,
             last_pointer: Vec2::ZERO,
+            camera_yaw: 0.0,
+            camera_pitch: 0.48,
+            camera_zoom: 9.0,
+            camera_dragging: false,
+            last_pinch_distance: 0.0,
         }
     }
 
@@ -173,6 +186,11 @@ impl Game {
             layout_mode: false,
             dragging_layout: 0,
             last_pointer: Vec2::ZERO,
+            camera_yaw: 0.0,
+            camera_pitch: 0.48,
+            camera_zoom: 9.0,
+            camera_dragging: false,
+            last_pinch_distance: 0.0,
         })
     }
 
@@ -243,9 +261,11 @@ impl Game {
                 });
             }
             Some(Resource::Rock) => {
-                let amount = if self.save.axe { 4 } else { 3 };
+                let amount = if self.save.pickaxe { 7 } else if self.save.axe { 4 } else { 3 };
                 self.save.stone += amount;
-                self.notify(if self.save.axe {
+                self.notify(if self.save.pickaxe {
+                    "Piedra +7 (pico)"
+                } else if self.save.axe {
                     "Piedra +4 (hacha)"
                 } else {
                     "Piedra +3"
@@ -311,6 +331,22 @@ impl Game {
         self.save.stone -= 3;
         self.save.axe = true;
         self.notify("Hacha fabricada: ahora recoges mas madera y piedra.");
+        true
+    }
+
+    fn craft_pickaxe(&mut self) -> bool {
+        if self.save.pickaxe {
+            self.notify("Ya tienes un pico.");
+            return false;
+        }
+        if self.save.wood < 4 || self.save.stone < 4 {
+            self.notify("Pico: necesitas 4 madera y 4 piedra.");
+            return false;
+        }
+        self.save.wood -= 4;
+        self.save.stone -= 4;
+        self.save.pickaxe = true;
+        self.notify("Pico fabricado: ahora extraes mas piedra.");
         true
     }
 
@@ -981,6 +1017,7 @@ async fn main() {
             142.0,
             142.0,
         );
+        let active_touches = touches();
         let mut pointer = vec2(mouse_position().0, mouse_position().1);
         let mut pressed = is_mouse_button_pressed(MouseButton::Left);
         let mut pointer_down = is_mouse_button_down(MouseButton::Left);
@@ -989,7 +1026,7 @@ async fn main() {
             taps.push(pointer);
         }
         let mut joystick_vector = Vec2::ZERO;
-        for touch in touches() {
+        for touch in &active_touches {
             pointer = touch.position;
             let is_start = touch.phase == TouchPhase::Started;
             pointer_down |= touch.phase != TouchPhase::Ended;
@@ -1096,6 +1133,33 @@ async fn main() {
         let hit_material = taps.iter().any(|point| inside(material, *point));
         let hit_mode = taps.iter().any(|point| inside(mode, *point));
         let hit_fight = taps.iter().any(|point| inside(fight, *point));
+
+        // Cámara táctil: arrastra una zona libre para girar y usa dos dedos para zoom.
+        if active_touches.len() >= 2 {
+            let distance = active_touches[0].position.distance(active_touches[1].position);
+            if game.last_pinch_distance > 0.0 {
+                game.camera_zoom = (game.camera_zoom - (distance - game.last_pinch_distance) * 0.025).clamp(5.0, 16.0);
+            }
+            game.last_pinch_distance = distance;
+            game.camera_dragging = false;
+        } else {
+            game.last_pinch_distance = 0.0;
+            if let Some(touch) = active_touches.first() {
+                if touch.phase == TouchPhase::Started {
+                    let p = touch.position;
+                    let on_ui = inside(joystick_rect, p)
+                        || [action, inventory, food, material, fight, mode, edit_layout].iter().any(|r| inside(*r, p));
+                    game.camera_dragging = !on_ui && !game.layout_mode && !game.inventory_open;
+                    game.last_pointer = p;
+                } else if game.camera_dragging && touch.phase != TouchPhase::Ended {
+                    let delta = touch.position - game.last_pointer;
+                    game.camera_yaw -= delta.x * 0.008;
+                    game.camera_pitch = (game.camera_pitch + delta.y * 0.004).clamp(0.18, 0.95);
+                    game.last_pointer = touch.position;
+                }
+                if touch.phase == TouchPhase::Ended { game.camera_dragging = false; }
+            } else { game.camera_dragging = false; }
+        }
         if hit_inventory && !game.layout_mode {
             game.inventory_open = !game.inventory_open;
         }
@@ -1174,7 +1238,7 @@ async fn main() {
         }
 
         clear_background(Color::new(0.28, 0.43, 0.25, 1.0));
-        renderer3d::draw_world(&game.save, game.is_night());
+        renderer3d::draw_world(&game.save, game.is_night(), game.camera_yaw, game.camera_pitch, game.camera_zoom);
         draw_ui(&game, pointer, pressed);
         next_frame().await;
     }
@@ -1258,10 +1322,12 @@ mod tests {
         object.remove("controls");
         object.remove("axe");
         object.remove("sword");
+        object.remove("pickaxe");
         let bytes = serde_json::to_vec(&value).unwrap();
         let loaded = Game::load(&bytes).unwrap();
         assert_eq!(loaded.save.controls.buttons_offset, [0.0, 0.0]);
         assert!(!loaded.save.axe);
         assert!(!loaded.save.sword);
+        assert!(!loaded.save.pickaxe);
     }
 }
