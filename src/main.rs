@@ -966,7 +966,10 @@ async fn main() {
             movement.y += 1.0;
         }
 
-        let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
+        let joystick_offset = vec2(
+            game.save.controls.joystick_offset[0],
+            game.save.controls.joystick_offset[1],
+        );
         let joystick_rect = Rect::new(
             18.0 + joystick_offset.x,
             h - 168.0 + joystick_offset.y,
@@ -1002,7 +1005,10 @@ async fn main() {
         }
 
         let button_size = if w < 520.0 { 62.0 } else { 76.0 };
-        let buttons_offset = vec2(game.save.controls.buttons_offset[0], game.save.controls.buttons_offset[1]);
+        let buttons_offset = vec2(
+            game.save.controls.buttons_offset[0],
+            game.save.controls.buttons_offset[1],
+        );
         let bx = w - button_size - 16.0 + buttons_offset.x;
         let by = h - button_size - 18.0 + buttons_offset.y;
         let gap = 8.0;
