@@ -21,3 +21,4 @@ fullscreen = true
 [package.metadata.android.sdk]
 min_sdk_version = 23
 target_sdk_version = 35
+build_targets = ["aarch64-linux-android"]
