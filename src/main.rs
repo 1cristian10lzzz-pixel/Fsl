@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
+mod renderer3d;
+
 const MAP_SIZE: usize = 64;
 const TILE: f32 = 40.0;
 const SAVE_FILE: &str = "refugio-save.json";
