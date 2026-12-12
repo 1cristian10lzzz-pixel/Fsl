@@ -39,11 +39,11 @@ Se necesita Rust, Android SDK/NDK y cargo-apk:
 
 ```sh
 rustup target add aarch64-linux-android
-cargo install cargo-apk --locked
-cargo apk build --release --target aarch64-linux-android
+cargo install cargo-quad-apk --locked
+cargo quad-apk build --release
 ```
 
-El flujo **Android ARM64 APK** ejecuta formato, tests y compilacion. Si termina correctamente, publica el APK como artefacto descargable en GitHub Actions.
+El flujo **Android ARM64 APK** instala el NDK, ejecuta formato y tests, y empaqueta el juego con cargo-quad-apk. Si termina correctamente, publica el APK como artefacto descargable en GitHub Actions.
 
 ## Sistemas actuales y objetivos
 
