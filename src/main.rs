@@ -911,7 +911,12 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             15.0,
             LIGHTGRAY,
         );
-        draw_button("CREAR HACHA", Rect::new(panel.x + 18.0, panel.y + 210.0, 138.0, 34.0), false, false);
+        draw_button(
+            "CREAR HACHA",
+            Rect::new(panel.x + 18.0, panel.y + 210.0, 138.0, 34.0),
+            false,
+            false,
+        );
         draw_button(
             "CREAR ESPADA",
             Rect::new(panel.x + 174.0, panel.y + 210.0, 138.0, 34.0),
