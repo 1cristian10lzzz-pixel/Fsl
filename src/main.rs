@@ -883,6 +883,8 @@ async fn main() {
             movement.y += 1.0;
         }
 
+        let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
+        let joystick_rect = Rect::new(18.0 + joystick_offset.x, h - 168.0 + joystick_offset.y, 142.0, 142.0);
         let mut pointer = vec2(mouse_position().0, mouse_position().1);
         let mut pressed = is_mouse_button_pressed(MouseButton::Left);
         let mut pointer_down = is_mouse_button_down(MouseButton::Left);
@@ -894,7 +896,7 @@ async fn main() {
         for touch in touches() {
             pointer = touch.position;
             let is_start = touch.phase == TouchPhase::Started;
-            pointer_down = true;
+            pointer_down |= touch.phase != TouchPhase::Ended;
             pressed |= is_start;
             if is_start {
                 taps.push(touch.position);
@@ -929,8 +931,6 @@ async fn main() {
             button_size,
             button_size,
         );
-        let joystick_offset = vec2(game.save.controls.joystick_offset[0], game.save.controls.joystick_offset[1]);
-        let joystick_rect = Rect::new(18.0 + joystick_offset.x, h - 168.0 + joystick_offset.y, 142.0, 142.0);
         let edit_layout = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
         let hit_edit_layout = taps.iter().any(|point| inside(edit_layout, *point));
         if hit_edit_layout || is_key_pressed(KeyCode::L) {
@@ -960,6 +960,11 @@ async fn main() {
                 game.last_pointer = pointer;
             }
             if !pointer_down { game.dragging_layout = 0; }
+            if game.dragging_layout != 0 {
+                if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
+                    if let Err(error) = fs::write(path, bytes) { game.save_error = error.to_string(); }
+                }
+            }
         } else {
             game.dragging_layout = 0;
         }
@@ -969,7 +974,7 @@ async fn main() {
         let hit_material = taps.iter().any(|point| inside(material, *point));
         let hit_mode = taps.iter().any(|point| inside(mode, *point));
         let hit_fight = taps.iter().any(|point| inside(fight, *point));
-        if hit_inventory {
+        if hit_inventory && !game.layout_mode {
             game.inventory_open = !game.inventory_open;
         }
         if !game.inventory_open && !game.layout_mode {
