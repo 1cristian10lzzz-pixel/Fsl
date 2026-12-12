@@ -267,7 +267,13 @@ impl Game {
                 });
             }
             Some(Resource::Rock) => {
-                let amount = if self.save.pickaxe { 7 } else if self.save.axe { 4 } else { 3 };
+                let amount = if self.save.pickaxe {
+                    7
+                } else if self.save.axe {
+                    4
+                } else {
+                    3
+                };
                 self.save.stone += amount;
                 self.notify(if self.save.pickaxe {
                     "Piedra +7 (pico)"
@@ -1151,9 +1157,13 @@ async fn main() {
 
         // Cámara táctil: arrastra una zona libre para girar y usa dos dedos para zoom.
         if active_touches.len() >= 2 {
-            let distance = active_touches[0].position.distance(active_touches[1].position);
+            let distance = active_touches[0]
+                .position
+                .distance(active_touches[1].position);
             if game.last_pinch_distance > 0.0 {
-                game.camera_zoom = (game.camera_zoom - (distance - game.last_pinch_distance) * 0.025).clamp(5.0, 16.0);
+                game.camera_zoom = (game.camera_zoom
+                    - (distance - game.last_pinch_distance) * 0.025)
+                    .clamp(5.0, 16.0);
             }
             game.last_pinch_distance = distance;
             game.camera_dragging = false;
@@ -1163,7 +1173,9 @@ async fn main() {
                 if touch.phase == TouchPhase::Started {
                     let p = touch.position;
                     let on_ui = inside(joystick_rect, p)
-                        || [action, inventory, food, material, fight, mode, edit_layout].iter().any(|r| inside(*r, p));
+                        || [action, inventory, food, material, fight, mode, edit_layout]
+                            .iter()
+                            .any(|r| inside(*r, p));
                     game.camera_dragging = !on_ui && !game.layout_mode && !game.inventory_open;
                     game.last_pointer = p;
                 } else if game.camera_dragging && touch.phase != TouchPhase::Ended {
@@ -1172,8 +1184,12 @@ async fn main() {
                     game.camera_pitch = (game.camera_pitch + delta.y * 0.004).clamp(0.18, 0.95);
                     game.last_pointer = touch.position;
                 }
-                if touch.phase == TouchPhase::Ended { game.camera_dragging = false; }
-            } else { game.camera_dragging = false; }
+                if touch.phase == TouchPhase::Ended {
+                    game.camera_dragging = false;
+                }
+            } else {
+                game.camera_dragging = false;
+            }
         }
         if hit_inventory && !game.layout_mode {
             game.inventory_open = !game.inventory_open;
@@ -1257,7 +1273,13 @@ async fn main() {
         }
 
         clear_background(Color::new(0.28, 0.43, 0.25, 1.0));
-        renderer3d::draw_world(&game.save, game.is_night(), game.camera_yaw, game.camera_pitch, game.camera_zoom);
+        renderer3d::draw_world(
+            &game.save,
+            game.is_night(),
+            game.camera_yaw,
+            game.camera_pitch,
+            game.camera_zoom,
+        );
         draw_ui(&game, pointer, pressed);
         next_frame().await;
     }
@@ -1282,8 +1304,16 @@ mod tests {
             .cells
             .iter()
             .any(|cell| cell.resource == Some(Resource::Rock)));
-        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Sand));
-        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Snow));
+        assert!(game
+            .save
+            .cells
+            .iter()
+            .any(|cell| cell.ground == Ground::Sand));
+        assert!(game
+            .save
+            .cells
+            .iter()
+            .any(|cell| cell.ground == Ground::Snow));
     }
 
     #[test]
