@@ -194,6 +194,20 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         None,
         Color::new(0.22, 0.43, 0.34, 1.0),
     );
+    if save.armor {
+        draw_cube(
+            vec3(player_x, 0.58, player_z - 0.03),
+            vec3(0.54, 0.42, 0.54),
+            None,
+            Color::new(0.48, 0.55, 0.62, 1.0),
+        );
+        draw_cube(
+            vec3(player_x, 0.60, player_z - 0.31),
+            vec3(0.16, 0.16, 0.08),
+            None,
+            Color::new(0.78, 0.72, 0.52, 1.0),
+        );
+    }
 
     set_default_camera();
     if night {
