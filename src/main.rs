@@ -459,6 +459,7 @@ impl Game {
         let mut was_hit = false;
         let cells = &self.save.cells;
         let walls = &self.save.walls;
+        let campfires = &self.save.campfires;
         for creature in &mut self.save.creatures {
             let pos = vec2(creature.x, creature.y);
             let delta = player - pos;
@@ -470,7 +471,13 @@ impl Game {
                     .map(|i| cells[i].ground == Ground::Water)
                     .unwrap_or(true)
                     || walls.iter().any(|w| w[0] as i32 == tx && w[1] as i32 == ty);
-                let protected = self.near_campfire(next, 92.0);
+                let protected = campfires.iter().any(|p| {
+                    let center = vec2(
+                        (p[0] as f32 + 0.5) * TILE,
+                        (p[1] as f32 + 0.5) * TILE,
+                    );
+                    next.distance(center) <= 92.0
+                });
                 if !blocked && !protected {
                     creature.x = next.x;
                     creature.y = next.y;
