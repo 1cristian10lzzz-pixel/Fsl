@@ -10,6 +10,7 @@ Este proyecto no incluye codigo ni recursos propietarios de Hytale.
 - Movimiento, recoleccion, hambre, salud, ciclo dia/noche y criaturas hostiles.
 - Construccion de muros de madera y piedra con colisiones.
 - Herramientas fabricables (hacha, pico y espada) con mejoras de recoleccion y combate.
+- Armadura fabricable que reduce el daño recibido y se representa en el modelo 3D del jugador.
 - Fogatas fabricables que iluminan el entorno y mantienen alejadas a las criaturas.
 - Guardado local automatico, compatible con partidas antiguas.
 - Controles tactiles con joystick y botones; el grupo de botones y el joystick se pueden mover por separado.
@@ -33,6 +34,7 @@ WASD o flechas para moverte; E para recoger; B para activar construccion; 1 y 2 
 - MADERA/PIEDRA: seleccionar el material del muro.
 - CONSTRUIR: alternar el modo de construccion.
 - ATACAR: golpear criaturas cercanas.
+- ARMADURA: fabrica una proteccion con 8 de madera y 6 de piedra; reduce el daño de los enemigos.
 - MOVER UI (o tecla L): activa el editor de controles. Arrastra el joystick o el grupo de botones y pulsa GUARDAR UI para salir. La distribucion se guarda en la partida.
 
 ## Android ARM64
@@ -49,6 +51,6 @@ El flujo **Android ARM64 APK** instala el NDK, ejecuta formato y tests, y empaqu
 
 ## Sistemas actuales y objetivos
 
-**Ya implementados:** mundo 3D voxel basico, camara tercera persona con giro tactil y zoom por pellizco, exploracion, recoleccion, recursos, supervivencia, enemigos nocturnos, combate basico, herramientas fabricables, fogatas con zona segura, construccion de muros, inventario visual, guardado y controles movibles.
+**Ya implementados:** mundo 3D voxel basico, camara tercera persona con giro tactil y zoom por pellizco, exploracion, recoleccion, recursos, supervivencia, enemigos nocturnos, combate basico, herramientas y armadura fabricables, fogatas con zona segura, construccion de muros, inventario visual, guardado y controles movibles.
 
 **Pendiente para una version mas completa:** durabilidad de herramientas, mas recetas y estaciones de trabajo, mas bloques y biomas diferenciados, cuevas y estructuras, animaciones, audio, mejores modelos/iluminacion, chunks optimizados, pruebas en dispositivos reales y pulido de rendimiento.
