@@ -378,7 +378,11 @@ impl Game {
                 Self::index(*x, *y).is_some_and(|i| {
                     self.save.cells[i].ground != Ground::Water
                         && !self.wall_at(*x, *y)
-                        && !self.save.campfires.iter().any(|p| p[0] as i32 == *x && p[1] as i32 == *y)
+                        && !self
+                            .save
+                            .campfires
+                            .iter()
+                            .any(|p| p[0] as i32 == *x && p[1] as i32 == *y)
                 })
             });
         let Some((x, y)) = spot else {
@@ -1004,7 +1008,10 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             LIGHTGRAY,
         );
         draw_text(
-            format!("Fogatas: {}   Protegen de enemigos en un radio corto", game.save.campfires.len()),
+            format!(
+                "Fogatas: {}   Protegen de enemigos en un radio corto",
+                game.save.campfires.len()
+            ),
             panel.x + 20.0,
             panel.y + 214.0,
             13.0,
