@@ -61,7 +61,7 @@ jobs:
                 return "$sdk_status"
               }
               sdkmanager_safe --licenses >/dev/null
-              sdkmanager_safe "platforms;android-35"
+              sdkmanager_safe "platforms;android-31"
               cargo quad-apk build --release
             '
 
