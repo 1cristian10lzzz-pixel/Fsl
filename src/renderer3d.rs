@@ -131,6 +131,32 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         }
     }
 
+    // Fogatas: base de piedra y llama voxel visible incluso durante la noche.
+    for campfire in &save.campfires {
+        let x = campfire[0] as f32;
+        let z = campfire[1] as f32;
+        if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+            draw_cube(
+                vec3(x + 0.5, 0.12, z + 0.5),
+                vec3(0.82, 0.24, 0.82),
+                None,
+                Color::new(0.34, 0.34, 0.32, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.43, z + 0.5),
+                vec3(0.20, 0.48, 0.20),
+                None,
+                Color::new(1.0, 0.34, 0.06, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.66, z + 0.5),
+                vec3(0.12, 0.30, 0.12),
+                None,
+                Color::new(1.0, 0.78, 0.20, 1.0),
+            );
+        }
+    }
+
     for creature in &save.creatures {
         let x = creature.x / TILE;
         let z = creature.y / TILE;
