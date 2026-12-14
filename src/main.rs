@@ -472,10 +472,7 @@ impl Game {
                     .unwrap_or(true)
                     || walls.iter().any(|w| w[0] as i32 == tx && w[1] as i32 == ty);
                 let protected = campfires.iter().any(|p| {
-                    let center = vec2(
-                        (p[0] as f32 + 0.5) * TILE,
-                        (p[1] as f32 + 0.5) * TILE,
-                    );
+                    let center = vec2((p[0] as f32 + 0.5) * TILE, (p[1] as f32 + 0.5) * TILE);
                     next.distance(center) <= 92.0
                 });
                 if !blocked && !protected {
