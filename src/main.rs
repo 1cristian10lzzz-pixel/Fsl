@@ -58,6 +58,8 @@ struct Save {
     hunger: f32,
     walls: Vec<[i16; 3]>,
     creatures: Vec<Creature>,
+    #[serde(default)]
+    campfires: Vec<[i16; 2]>,
     elapsed: f32,
 }
 
@@ -149,6 +151,7 @@ impl Game {
                 hunger: 100.0,
                 walls: Vec::new(),
                 creatures: Vec::new(),
+                campfires: Vec::new(),
                 elapsed: 0.0,
             },
             build_mode: false,
@@ -362,6 +365,40 @@ impl Game {
         true
     }
 
+    fn craft_campfire(&mut self) -> bool {
+        if self.save.wood < 5 || self.save.stone < 2 {
+            self.notify("Fogata: necesitas 5 madera y 2 piedra.");
+            return false;
+        }
+        let player = vec2(self.save.player[0], self.save.player[1]);
+        let (px, py) = Self::tile_at(player);
+        let spot = [(px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)]
+            .into_iter()
+            .find(|(x, y)| {
+                Self::index(*x, *y).is_some_and(|i| {
+                    self.save.cells[i].ground != Ground::Water
+                        && !self.wall_at(*x, *y)
+                        && !self.save.campfires.iter().any(|p| p[0] as i32 == *x && p[1] as i32 == *y)
+                })
+            });
+        let Some((x, y)) = spot else {
+            self.notify("No hay espacio para colocar la fogata.");
+            return false;
+        };
+        self.save.wood -= 5;
+        self.save.stone -= 2;
+        self.save.campfires.push([x as i16, y as i16]);
+        self.notify("Fogata encendida: mantiene alejadas a las criaturas.");
+        true
+    }
+
+    fn near_campfire(&self, pos: Vec2, radius: f32) -> bool {
+        self.save.campfires.iter().any(|p| {
+            let center = vec2((p[0] as f32 + 0.5) * TILE, (p[1] as f32 + 0.5) * TILE);
+            pos.distance(center) <= radius
+        })
+    }
+
     fn craft_sword(&mut self) -> bool {
         if self.save.sword {
             self.notify("Ya tienes una espada.");
@@ -429,7 +466,8 @@ impl Game {
                     .map(|i| cells[i].ground == Ground::Water)
                     .unwrap_or(true)
                     || walls.iter().any(|w| w[0] as i32 == tx && w[1] as i32 == ty);
-                if !blocked {
+                let protected = self.near_campfire(next, 92.0);
+                if !blocked && !protected {
                     creature.x = next.x;
                     creature.y = next.y;
                 }
@@ -474,7 +512,10 @@ impl Game {
                 + vec2(angle.cos(), angle.sin()) * 320.0;
             let (x, y) = Self::tile_at(spawn);
             if let Some(i) = Self::index(x, y) {
-                if self.save.cells[i].ground != Ground::Water && !self.wall_at(x, y) {
+                if self.save.cells[i].ground != Ground::Water
+                    && !self.wall_at(x, y)
+                    && !self.near_campfire(spawn, 150.0)
+                {
                     self.save.creatures.push(Creature {
                         x: spawn.x,
                         y: spawn.y,
@@ -893,7 +934,7 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         );
     }
     if game.inventory_open {
-        let panel = Rect::new(w * 0.5 - 190.0, h * 0.5 - 150.0, 380.0, 300.0);
+        let panel = Rect::new(w * 0.5 - 190.0, h * 0.5 - 175.0, 380.0, 350.0);
         draw_rectangle(
             panel.x,
             panel.y,
@@ -962,6 +1003,13 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             15.0,
             LIGHTGRAY,
         );
+        draw_text(
+            format!("Fogatas: {}   Protegen de enemigos en un radio corto", game.save.campfires.len()),
+            panel.x + 20.0,
+            panel.y + 214.0,
+            13.0,
+            LIGHTGRAY,
+        );
         draw_button(
             "HACHA",
             Rect::new(panel.x + 14.0, panel.y + 248.0, 108.0, 36.0),
@@ -979,6 +1027,12 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             Rect::new(panel.x + 258.0, panel.y + 248.0, 108.0, 36.0),
             false,
             false,
+        );
+        draw_button(
+            "FOGATA 5M/2P",
+            Rect::new(panel.x + 112.0, panel.y + 288.0, 156.0, 36.0),
+            false,
+            true,
         );
     }
     (buttons, joystick, message_rect)
@@ -1248,10 +1302,11 @@ async fn main() {
             if is_key_pressed(KeyCode::Escape) {
                 game.inventory_open = false;
             } else {
-                let panel_y = h * 0.5 - 150.0;
+                let panel_y = h * 0.5 - 175.0;
                 let axe_button = Rect::new(w * 0.5 - 176.0, panel_y + 248.0, 108.0, 36.0);
                 let pickaxe_button = Rect::new(w * 0.5 - 54.0, panel_y + 248.0, 108.0, 36.0);
                 let sword_button = Rect::new(w * 0.5 + 68.0, panel_y + 248.0, 108.0, 36.0);
+                let campfire_button = Rect::new(w * 0.5 - 78.0, panel_y + 288.0, 156.0, 36.0);
                 let mut crafted = false;
                 if taps.iter().any(|point| inside(axe_button, *point)) {
                     crafted |= game.craft_axe();
@@ -1261,6 +1316,9 @@ async fn main() {
                 }
                 if taps.iter().any(|point| inside(sword_button, *point)) {
                     crafted |= game.craft_sword();
+                }
+                if taps.iter().any(|point| inside(campfire_button, *point)) {
+                    crafted |= game.craft_campfire();
                 }
                 if crafted {
                     if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
@@ -1378,6 +1436,20 @@ mod tests {
     }
 
     #[test]
+    fn campfire_costs_resources_and_creates_a_safe_zone() {
+        let mut game = Game::new();
+        game.save.wood = 5;
+        game.save.stone = 2;
+        let player = vec2(game.save.player[0], game.save.player[1]);
+        assert!(game.craft_campfire());
+        assert_eq!(game.save.wood, 0);
+        assert_eq!(game.save.stone, 0);
+        assert_eq!(game.save.campfires.len(), 1);
+        assert!(game.near_campfire(player, 100.0));
+        assert!(!game.craft_campfire());
+    }
+
+    #[test]
     fn old_save_without_control_or_tool_fields_still_loads() {
         let mut value = serde_json::to_value(Game::new().save).unwrap();
         let object = value.as_object_mut().unwrap();
@@ -1385,9 +1457,11 @@ mod tests {
         object.remove("axe");
         object.remove("sword");
         object.remove("pickaxe");
+        object.remove("campfires");
         let bytes = serde_json::to_vec(&value).unwrap();
         let loaded = Game::load(&bytes).unwrap();
         assert_eq!(loaded.save.controls.buttons_offset, [0.0, 0.0]);
+        assert!(loaded.save.campfires.is_empty());
         assert!(!loaded.save.axe);
         assert!(!loaded.save.sword);
         assert!(!loaded.save.pickaxe);
