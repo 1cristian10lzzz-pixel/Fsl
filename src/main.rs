@@ -50,6 +50,8 @@ struct Save {
     sword: bool,
     #[serde(default)]
     pickaxe: bool,
+    #[serde(default)]
+    armor: bool,
     cells: Vec<Cell>,
     wood: u32,
     stone: u32,
@@ -143,6 +145,7 @@ impl Game {
                 axe: false,
                 sword: false,
                 pickaxe: false,
+                armor: false,
                 cells,
                 wood: 0,
                 stone: 0,
@@ -403,6 +406,22 @@ impl Game {
         })
     }
 
+    fn craft_armor(&mut self) -> bool {
+        if self.save.armor {
+            self.notify("Ya llevas armadura.");
+            return false;
+        }
+        if self.save.wood < 8 || self.save.stone < 6 {
+            self.notify("Armadura: necesitas 8 madera y 6 piedra.");
+            return false;
+        }
+        self.save.wood -= 8;
+        self.save.stone -= 6;
+        self.save.armor = true;
+        self.notify("Armadura fabricada: reduce el daño recibido.");
+        true
+    }
+
     fn craft_sword(&mut self) -> bool {
         if self.save.sword {
             self.notify("Ya tienes una espada.");
@@ -484,7 +503,8 @@ impl Game {
             }
         }
         if was_hit && self.attack_cooldown <= 0.0 {
-            self.save.health = (self.save.health - 7.0).max(0.0);
+            let damage = if self.save.armor { 3.0 } else { 7.0 };
+            self.save.health = (self.save.health - damage).max(0.0);
             self.attack_cooldown = 1.0;
             self.notify("Una criatura te ha alcanzado. ¡Huye!");
         }
@@ -1001,10 +1021,11 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         );
         draw_text(
             format!(
-                "Hacha: {}   Pico: {}   Espada: {}",
+                "Hacha: {}   Pico: {}   Espada: {}   Armadura: {}",
                 if game.save.axe { "SI" } else { "NO" },
                 if game.save.pickaxe { "SI" } else { "NO" },
-                if game.save.sword { "SI" } else { "NO" }
+                if game.save.sword { "SI" } else { "NO" },
+                if game.save.armor { "SI" } else { "NO" }
             ),
             panel.x + 20.0,
             panel.y + 188.0,
@@ -1041,9 +1062,15 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         );
         draw_button(
             "FOGATA 5M/2P",
-            Rect::new(panel.x + 112.0, panel.y + 288.0, 156.0, 36.0),
+            Rect::new(panel.x + 14.0, panel.y + 288.0, 170.0, 36.0),
             false,
             true,
+        );
+        draw_button(
+            "ARMADURA 8M/6P",
+            Rect::new(panel.x + 196.0, panel.y + 288.0, 170.0, 36.0),
+            false,
+            false,
         );
     }
     (buttons, joystick, message_rect)
@@ -1317,7 +1344,8 @@ async fn main() {
                 let axe_button = Rect::new(w * 0.5 - 176.0, panel_y + 248.0, 108.0, 36.0);
                 let pickaxe_button = Rect::new(w * 0.5 - 54.0, panel_y + 248.0, 108.0, 36.0);
                 let sword_button = Rect::new(w * 0.5 + 68.0, panel_y + 248.0, 108.0, 36.0);
-                let campfire_button = Rect::new(w * 0.5 - 78.0, panel_y + 288.0, 156.0, 36.0);
+                let campfire_button = Rect::new(w * 0.5 - 176.0, panel_y + 288.0, 170.0, 36.0);
+                let armor_button = Rect::new(w * 0.5 + 6.0, panel_y + 288.0, 170.0, 36.0);
                 let mut crafted = false;
                 if taps.iter().any(|point| inside(axe_button, *point)) {
                     crafted |= game.craft_axe();
@@ -1330,6 +1358,9 @@ async fn main() {
                 }
                 if taps.iter().any(|point| inside(campfire_button, *point)) {
                     crafted |= game.craft_campfire();
+                }
+                if taps.iter().any(|point| inside(armor_button, *point)) {
+                    crafted |= game.craft_armor();
                 }
                 if crafted {
                     if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
@@ -1447,6 +1478,17 @@ mod tests {
     }
 
     #[test]
+    fn armor_recipe_reduces_incoming_damage() {
+        let mut game = Game::new();
+        game.save.wood = 8;
+        game.save.stone = 6;
+        assert!(game.craft_armor());
+        assert!(game.save.armor);
+        assert_eq!(game.save.wood, 0);
+        assert_eq!(game.save.stone, 0);
+    }
+
+    #[test]
     fn campfire_costs_resources_and_creates_a_safe_zone() {
         let mut game = Game::new();
         game.save.wood = 5;
@@ -1468,6 +1510,7 @@ mod tests {
         object.remove("axe");
         object.remove("sword");
         object.remove("pickaxe");
+        object.remove("armor");
         object.remove("campfires");
         let bytes = serde_json::to_vec(&value).unwrap();
         let loaded = Game::load(&bytes).unwrap();
@@ -1476,5 +1519,6 @@ mod tests {
         assert!(!loaded.save.axe);
         assert!(!loaded.save.sword);
         assert!(!loaded.save.pickaxe);
+        assert!(!loaded.save.armor);
     }
 }
