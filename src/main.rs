@@ -3,11 +3,15 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 
+mod persistence;
+
 mod renderer3d;
 
 const MAP_SIZE: usize = 64;
 const TILE: f32 = 40.0;
 const SAVE_FILE: &str = "refugio-save.json";
+const SAVE_VERSION: u32 = 1;
+const PLAYER_RADIUS: f32 = TILE * 0.18;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 enum Resource {
@@ -41,6 +45,8 @@ struct Creature {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Save {
+    #[serde(default)]
+    format_version: u32,
     player: [f32; 2],
     #[serde(default)]
     controls: ControlLayout,
@@ -89,7 +95,9 @@ struct Game {
     message: String,
     message_timer: f32,
     save_error: String,
-    attack_cooldown: f32,
+    player_attack_cooldown: f32,
+    damage_cooldown: f32,
+    player_facing: Vec2,
     save_timer: f32,
     layout_mode: bool,
     dragging_layout: u8,
@@ -140,6 +148,7 @@ impl Game {
         }
         Self {
             save: Save {
+                format_version: SAVE_VERSION,
                 player: [32.5 * TILE, 32.5 * TILE],
                 controls: ControlLayout::default(),
                 axe: false,
@@ -163,7 +172,9 @@ impl Game {
             message: "Explora el bosque. Busca recursos y construye tu refugio.".into(),
             message_timer: 5.0,
             save_error: String::new(),
-            attack_cooldown: 0.0,
+            player_attack_cooldown: 0.0,
+            damage_cooldown: 0.0,
+            player_facing: vec2(0.0, 1.0),
             save_timer: 0.0,
             layout_mode: false,
             dragging_layout: 0,
@@ -177,14 +188,52 @@ impl Game {
     }
 
     fn load(bytes: &[u8]) -> Option<Self> {
-        let save: Save = serde_json::from_slice(bytes).ok()?;
-        if save.cells.len() != MAP_SIZE * MAP_SIZE
-            || save.player.iter().any(|v| !v.is_finite())
-            || save.health < 0.0
-            || save.health > 100.0
+        let mut save: Save = serde_json::from_slice(bytes).ok()?;
+        let world_limit = MAP_SIZE as f32 * TILE;
+        if save.format_version > SAVE_VERSION
+            || save.cells.len() != MAP_SIZE * MAP_SIZE
+            || save.walls.len() > MAP_SIZE * MAP_SIZE
+            || save.campfires.len() > MAP_SIZE * MAP_SIZE
+            || save
+                .player
+                .iter()
+                .any(|v| !v.is_finite() || *v < 0.0 || *v >= world_limit)
+            || !save.health.is_finite()
+            || !(0.0..=100.0).contains(&save.health)
+            || !save.hunger.is_finite()
+            || !(0.0..=100.0).contains(&save.hunger)
+            || !save.elapsed.is_finite()
+            || save.elapsed < 0.0
+            || save
+                .controls
+                .buttons_offset
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 4096.0)
+            || save
+                .controls
+                .joystick_offset
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 4096.0)
+            || save.walls.iter().any(|w| {
+                Self::index(w[0] as i32, w[1] as i32).is_none() || !(0..=1).contains(&w[2])
+            })
+            || save
+                .campfires
+                .iter()
+                .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none())
         {
             return None;
         }
+        save.creatures.retain(|c| {
+            if !c.x.is_finite() || !c.y.is_finite() || c.health == 0 {
+                return false;
+            }
+            let (x, y) = Self::tile_at(vec2(c.x, c.y));
+            Self::index(x, y).is_some()
+        });
+        save.creatures.truncate(64);
+        save.format_version = SAVE_VERSION;
+
         Some(Self {
             save,
             build_mode: false,
@@ -193,7 +242,9 @@ impl Game {
             message: "Partida cargada.".into(),
             message_timer: 2.5,
             save_error: String::new(),
-            attack_cooldown: 0.0,
+            player_attack_cooldown: 0.0,
+            damage_cooldown: 0.0,
+            player_facing: vec2(0.0, 1.0),
             save_timer: 0.0,
             layout_mode: false,
             dragging_layout: 0,
@@ -225,12 +276,62 @@ impl Game {
             .any(|w| w[0] as i32 == x && w[1] as i32 == y)
     }
 
-    fn blocked(&self, pos: Vec2) -> bool {
-        let (x, y) = Self::tile_at(pos);
-        let water = Self::index(x, y)
+    fn tile_blocked(&self, x: i32, y: i32) -> bool {
+        Self::index(x, y)
             .map(|i| self.save.cells[i].ground == Ground::Water)
-            .unwrap_or(true);
-        water || self.wall_at(x, y)
+            .unwrap_or(true)
+            || self.wall_at(x, y)
+    }
+
+    fn blocked(&self, pos: Vec2) -> bool {
+        if !pos.x.is_finite() || !pos.y.is_finite() {
+            return true;
+        }
+        let diagonal = PLAYER_RADIUS * 0.70710677;
+        [
+            vec2(0.0, 0.0),
+            vec2(PLAYER_RADIUS, 0.0),
+            vec2(-PLAYER_RADIUS, 0.0),
+            vec2(0.0, PLAYER_RADIUS),
+            vec2(0.0, -PLAYER_RADIUS),
+            vec2(diagonal, diagonal),
+            vec2(diagonal, -diagonal),
+            vec2(-diagonal, diagonal),
+            vec2(-diagonal, -diagonal),
+        ]
+        .iter()
+        .any(|offset| {
+            let (x, y) = Self::tile_at(pos + *offset);
+            self.tile_blocked(x, y)
+        })
+    }
+
+    fn can_place_at(&self, x: i32, y: i32) -> bool {
+        let Some(index) = Self::index(x, y) else {
+            return false;
+        };
+        let cell = self.save.cells[index];
+        if cell.ground == Ground::Water
+            || self.wall_at(x, y)
+            || (cell.resource.is_some() && !cell.depleted)
+            || self
+                .save
+                .campfires
+                .iter()
+                .any(|p| p[0] as i32 == x && p[1] as i32 == y)
+        {
+            return false;
+        }
+        let center = vec2((x as f32 + 0.5) * TILE, (y as f32 + 0.5) * TILE);
+        let player = vec2(self.save.player[0], self.save.player[1]);
+        if center.distance(player) < TILE * 0.65 {
+            return false;
+        }
+        !self
+            .save
+            .creatures
+            .iter()
+            .any(|c| center.distance(vec2(c.x, c.y)) < TILE * 0.45)
     }
 
     fn notify(&mut self, text: &str) {
@@ -301,17 +402,12 @@ impl Game {
     fn build(&mut self) -> bool {
         let player = vec2(self.save.player[0], self.save.player[1]);
         let (px, py) = Self::tile_at(player);
-        let mut candidates = Vec::new();
-        for (x, y) in [(px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)] {
-            let Some(i) = Self::index(x, y) else { continue };
-            if self.save.cells[i].ground != Ground::Water && !self.wall_at(x, y) {
-                candidates.push((x, y));
-            }
-        }
-        let Some((x, y)) = candidates.into_iter().next() else {
-            self.notify("No hay espacio para construir.");
+        let x = px + self.player_facing.x.round() as i32;
+        let y = py + self.player_facing.y.round() as i32;
+        if !self.can_place_at(x, y) {
+            self.notify("No puedes colocar el muro delante de ti.");
             return false;
-        };
+        }
         if self.selected_wall == 0 {
             if self.save.wood < 3 {
                 self.notify("Muro de madera: necesitas 3 de madera.");
@@ -375,23 +471,12 @@ impl Game {
         }
         let player = vec2(self.save.player[0], self.save.player[1]);
         let (px, py) = Self::tile_at(player);
-        let spot = [(px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)]
-            .into_iter()
-            .find(|(x, y)| {
-                Self::index(*x, *y).is_some_and(|i| {
-                    self.save.cells[i].ground != Ground::Water
-                        && !self.wall_at(*x, *y)
-                        && !self
-                            .save
-                            .campfires
-                            .iter()
-                            .any(|p| p[0] as i32 == *x && p[1] as i32 == *y)
-                })
-            });
-        let Some((x, y)) = spot else {
-            self.notify("No hay espacio para colocar la fogata.");
+        let x = px + self.player_facing.x.round() as i32;
+        let y = py + self.player_facing.y.round() as i32;
+        if !self.can_place_at(x, y) {
+            self.notify("No puedes colocar la fogata delante de ti.");
             return false;
-        };
+        }
         self.save.wood -= 5;
         self.save.stone -= 2;
         self.save.campfires.push([x as i16, y as i16]);
@@ -498,24 +583,35 @@ impl Game {
                     creature.x = next.x;
                     creature.y = next.y;
                 }
-            } else if delta.length() <= 25.0 && self.attack_cooldown <= 0.0 {
+            } else if delta.length() <= 25.0 && self.damage_cooldown <= 0.0 {
                 was_hit = true;
             }
         }
-        if was_hit && self.attack_cooldown <= 0.0 {
+        if was_hit && self.damage_cooldown <= 0.0 {
             let damage = if self.save.armor { 3.0 } else { 7.0 };
             self.save.health = (self.save.health - damage).max(0.0);
-            self.attack_cooldown = 1.0;
+            self.damage_cooldown = 1.0;
             self.notify("Una criatura te ha alcanzado. ¡Huye!");
         }
     }
 
     fn update(&mut self, dt: f32, movement: Vec2) -> bool {
+        if self.save.health <= 0.0 {
+            return false;
+        }
         self.save.elapsed += dt;
         self.save_timer += dt;
         self.message_timer = (self.message_timer - dt).max(0.0);
-        self.attack_cooldown = (self.attack_cooldown - dt).max(0.0);
+        self.damage_cooldown = (self.damage_cooldown - dt).max(0.0);
+        self.player_attack_cooldown = (self.player_attack_cooldown - dt).max(0.0);
         let mut player = vec2(self.save.player[0], self.save.player[1]);
+        if movement.length_squared() > 0.01 {
+            self.player_facing = if movement.x.abs() > movement.y.abs() {
+                vec2(movement.x.signum(), 0.0)
+            } else {
+                vec2(0.0, movement.y.signum())
+            };
+        }
         let delta = movement.clamp_length_max(1.0) * (170.0 * dt);
         for axis in [vec2(delta.x, 0.0), vec2(0.0, delta.y)] {
             let next = player + axis;
@@ -553,6 +649,13 @@ impl Game {
             }
         }
         self.update_creatures(dt);
+        if self.save.health <= 0.0 {
+            self.inventory_open = false;
+            self.layout_mode = false;
+            self.camera_dragging = false;
+            self.save_timer = 0.0;
+            return true;
+        }
         if self.save_timer >= 8.0 {
             self.save_timer = 0.0;
             true
@@ -561,8 +664,59 @@ impl Game {
         }
     }
 
+    fn try_attack(&mut self) -> bool {
+        if self.player_attack_cooldown > 0.0 {
+            return false;
+        }
+        self.player_attack_cooldown = 0.35;
+        self.attack()
+    }
+
+    fn respawn(&mut self) {
+        let center_x = (MAP_SIZE / 2) as i32;
+        let center_y = (MAP_SIZE / 2) as i32;
+        let mut spawn = vec2(
+            (center_x as f32 + 0.5) * TILE,
+            (center_y as f32 + 0.5) * TILE,
+        );
+        if self.blocked(spawn) {
+            'search: for radius in 1..MAP_SIZE as i32 {
+                for y in (center_y - radius).max(0)..=(center_y + radius).min(MAP_SIZE as i32 - 1) {
+                    for x in
+                        (center_x - radius).max(0)..=(center_x + radius).min(MAP_SIZE as i32 - 1)
+                    {
+                        if (x - center_x).abs() + (y - center_y).abs() != radius {
+                            continue;
+                        }
+                        let candidate = vec2((x as f32 + 0.5) * TILE, (y as f32 + 0.5) * TILE);
+                        if !self.blocked(candidate) {
+                            spawn = candidate;
+                            break 'search;
+                        }
+                    }
+                }
+            }
+        }
+        self.save.player = [spawn.x, spawn.y];
+        self.save.health = 100.0;
+        self.save.hunger = self.save.hunger.max(60.0).min(100.0);
+        self.save
+            .creatures
+            .retain(|c| vec2(c.x, c.y).distance(spawn) > TILE * 6.0);
+        self.player_facing = vec2(0.0, 1.0);
+        self.player_attack_cooldown = 0.0;
+        self.damage_cooldown = 0.0;
+        self.inventory_open = false;
+        self.layout_mode = false;
+        self.camera_yaw = 0.0;
+        self.camera_pitch = 0.48;
+        self.camera_zoom = 9.0;
+        self.save_timer = 8.0;
+        self.notify("Has regresado al refugio. Conservas tu inventario.");
+    }
+
     fn is_night(&self) -> bool {
-        (self.save.elapsed % 240.0) > 160.0
+        self.save.elapsed.is_finite() && (self.save.elapsed % 240.0) > 160.0
     }
 }
 
@@ -1073,7 +1227,93 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
             false,
         );
     }
+    if game.save.health <= 0.0 {
+        draw_rectangle(0.0, 0.0, w, h, Color::new(0.015, 0.025, 0.035, 0.82));
+        let heading = "HAS CAIDO";
+        let heading_size = measure_text(heading, None, 36, 1.0);
+        draw_text(
+            heading,
+            (w - heading_size.width) * 0.5,
+            h * 0.43,
+            36.0,
+            Color::new(0.96, 0.79, 0.53, 1.0),
+        );
+        let detail = "Vuelve al refugio. Conservas tus recursos y construcciones.";
+        let detail_size = measure_text(detail, None, 16, 1.0);
+        draw_text(detail, (w - detail_size.width) * 0.5, h * 0.51, 16.0, WHITE);
+        let respawn = respawn_button_rect(w, h);
+        draw_button(
+            "REAPARECER",
+            respawn,
+            pressed && inside(respawn, pointer),
+            true,
+        );
+    }
     (buttons, joystick, message_rect)
+}
+
+fn respawn_button_rect(width: f32, height: f32) -> Rect {
+    Rect::new(width * 0.5 - 105.0, height * 0.58, 210.0, 52.0)
+}
+
+fn persist_game(game: &Game, save_path: &Result<PathBuf, String>) -> Result<(), String> {
+    let path = save_path.as_ref().map_err(|error| error.clone())?;
+    let mut save = game.save.clone();
+    save.format_version = SAVE_VERSION;
+    let bytes =
+        serde_json::to_vec(&save).map_err(|e| format!("No se pudo serializar la partida: {e}"))?;
+    persistence::atomic_write(path, &bytes)
+        .map_err(|e| format!("No se pudo guardar la partida: {e}"))
+}
+
+fn load_game(path: &PathBuf) -> (Game, Option<String>) {
+    let backup = PathBuf::from(format!("{}.bak", path.display()));
+    let corrupt = PathBuf::from(format!("{}.corrupt", path.display()));
+    match fs::read(path) {
+        Ok(bytes) => {
+            if let Some(game) = Game::load(&bytes) {
+                return (game, None);
+            }
+            if let Ok(backup_bytes) = fs::read(&backup) {
+                if let Some(game) = Game::load(&backup_bytes) {
+                    let _ = fs::copy(path, &corrupt);
+                    return (
+                        game,
+                        Some("Partida principal dañada: se recuperó la copia de seguridad.".into()),
+                    );
+                }
+            }
+            let _ = fs::copy(path, &corrupt);
+            (Game::new(), Some("La partida está dañada y no hay una copia válida. Se creó un mundo nuevo; el archivo original se conservó.".into()))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            if let Ok(backup_bytes) = fs::read(&backup) {
+                if let Some(game) = Game::load(&backup_bytes) {
+                    return (
+                        game,
+                        Some("Se recuperó la partida desde la copia de seguridad.".into()),
+                    );
+                }
+            }
+            (Game::new(), None)
+        }
+        Err(error) => {
+            if let Ok(backup_bytes) = fs::read(&backup) {
+                if let Some(game) = Game::load(&backup_bytes) {
+                    return (
+                        game,
+                        Some(format!(
+                            "No se pudo leer el archivo principal; se recuperó la copia: {error}"
+                        )),
+                    );
+                }
+            }
+            (
+                Game::new(),
+                Some(format!("No se pudo leer la partida: {error}")),
+            )
+        }
+    }
 }
 
 fn window_conf() -> Conf {
@@ -1090,15 +1330,12 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     let save_path = persistence_path();
-    let mut game = match &save_path {
-        Ok(path) => fs::read(path)
-            .ok()
-            .and_then(|bytes| Game::load(&bytes))
-            .unwrap_or_else(Game::new),
-        Err(_) => Game::new(),
+    let (mut game, load_warning) = match &save_path {
+        Ok(path) => load_game(path),
+        Err(error) => (Game::new(), Some(error.clone())),
     };
-    if let Err(error) = &save_path {
-        game.save_error = error.clone();
+    if let Some(warning) = load_warning {
+        game.save_error = warning;
     }
     loop {
         let dt = get_frame_time().min(0.05);
@@ -1185,7 +1422,9 @@ async fn main() {
         );
         let edit_layout = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
         let hit_edit_layout = taps.iter().any(|point| inside(edit_layout, *point));
-        if hit_edit_layout || is_key_pressed(KeyCode::L) {
+        let was_dead = game.save.health <= 0.0;
+        if !was_dead && (hit_edit_layout || is_key_pressed(KeyCode::L)) {
+            let was_editing = game.layout_mode;
             game.layout_mode = !game.layout_mode;
             game.dragging_layout = 0;
             game.notify(if game.layout_mode {
@@ -1193,6 +1432,12 @@ async fn main() {
             } else {
                 "Distribucion de controles guardada."
             });
+            if was_editing {
+                match persist_game(&game, &save_path) {
+                    Ok(()) => game.save_error.clear(),
+                    Err(error) => game.save_error = error,
+                }
+            }
         }
         if game.layout_mode {
             if pressed && !hit_edit_layout {
@@ -1230,13 +1475,7 @@ async fn main() {
             if !pointer_down {
                 game.dragging_layout = 0;
             }
-            if game.dragging_layout != 0 {
-                if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
-                    if let Err(error) = fs::write(path, bytes) {
-                        game.save_error = error.to_string();
-                    }
-                }
-            }
+            // La distribucion se guarda al salir del editor, no en cada fotograma.
         } else {
             game.dragging_layout = 0;
         }
@@ -1246,9 +1485,20 @@ async fn main() {
         let hit_material = taps.iter().any(|point| inside(material, *point));
         let hit_mode = taps.iter().any(|point| inside(mode, *point));
         let hit_fight = taps.iter().any(|point| inside(fight, *point));
+        if was_dead
+            && taps
+                .iter()
+                .any(|point| inside(respawn_button_rect(w, h), *point))
+        {
+            game.respawn();
+            match persist_game(&game, &save_path) {
+                Ok(()) => game.save_error.clear(),
+                Err(error) => game.save_error = error,
+            }
+        }
 
         // Cámara táctil: arrastra una zona libre para girar y usa dos dedos para zoom.
-        if active_touches.len() >= 2 {
+        if !was_dead && !game.layout_mode && !game.inventory_open && active_touches.len() >= 2 {
             let distance = active_touches[0]
                 .position
                 .distance(active_touches[1].position);
@@ -1283,10 +1533,10 @@ async fn main() {
                 game.camera_dragging = false;
             }
         }
-        if hit_inventory && !game.layout_mode {
+        if !was_dead && hit_inventory && !game.layout_mode {
             game.inventory_open = !game.inventory_open;
         }
-        if !game.inventory_open && !game.layout_mode {
+        if !was_dead && game.save.health > 0.0 && !game.inventory_open && !game.layout_mode {
             let mut dirty = false;
             if is_key_pressed(KeyCode::B) {
                 game.build_mode = !game.build_mode;
@@ -1300,9 +1550,8 @@ async fn main() {
             if is_key_pressed(KeyCode::E) {
                 dirty |= game.gather();
             }
-            if is_key_pressed(KeyCode::Space) && game.attack_cooldown <= 0.0 {
-                dirty |= game.attack();
-                game.attack_cooldown = 0.35;
+            if is_key_pressed(KeyCode::Space) || hit_fight {
+                dirty |= game.try_attack();
             }
             if hit_action {
                 if game.build_mode {
@@ -1320,20 +1569,11 @@ async fn main() {
             if hit_mode {
                 game.build_mode = !game.build_mode;
             }
-            if hit_fight {
-                dirty |= game.attack();
-            }
             dirty |= game.update(dt, movement);
             if dirty {
-                match serde_json::to_vec(&game.save) {
-                    Ok(bytes) => match &save_path {
-                        Ok(path) => match fs::write(path, &bytes) {
-                            Ok(()) => game.save_error.clear(),
-                            Err(e) => game.save_error = e.to_string(),
-                        },
-                        Err(error) => game.save_error = error.clone(),
-                    },
-                    Err(e) => game.save_error = e.to_string(),
+                match persist_game(&game, &save_path) {
+                    Ok(()) => game.save_error.clear(),
+                    Err(error) => game.save_error = error,
                 }
             }
         } else if game.inventory_open {
@@ -1363,10 +1603,9 @@ async fn main() {
                     crafted |= game.craft_armor();
                 }
                 if crafted {
-                    if let (Ok(path), Ok(bytes)) = (&save_path, serde_json::to_vec(&game.save)) {
-                        if let Err(error) = fs::write(path, bytes) {
-                            game.save_error = error.to_string();
-                        }
+                    match persist_game(&game, &save_path) {
+                        Ok(()) => game.save_error.clear(),
+                        Err(error) => game.save_error = error,
                     }
                 }
             }
@@ -1432,6 +1671,7 @@ mod tests {
     #[test]
     fn walls_require_materials_and_block_movement() {
         let mut game = Game::new();
+        game.player_facing = vec2(1.0, 0.0);
         assert!(!game.build());
         game.save.wood = 3;
         assert!(game.build());
@@ -1503,9 +1743,133 @@ mod tests {
     }
 
     #[test]
-    fn old_save_without_control_or_tool_fields_still_loads() {
+    fn player_collision_checks_the_full_body_radius() {
+        let mut game = Game::new();
+        let water_index = Game::index(33, 32).unwrap();
+        game.save.cells[water_index].ground = Ground::Water;
+        assert!(game.blocked(vec2(32.9 * TILE, 32.5 * TILE)));
+    }
+
+    #[test]
+    fn wall_placement_uses_facing_and_never_overwrites_a_resource() {
+        let mut game = Game::new();
+        game.player_facing = vec2(1.0, 0.0);
+        game.save.wood = 3;
+        let target = Game::index(33, 32).unwrap();
+        game.save.cells[target].resource = Some(Resource::Tree);
+        game.save.cells[target].depleted = false;
+        assert!(!game.build());
+        assert_eq!(game.save.wood, 3);
+        game.save.cells[target].depleted = true;
+        assert!(game.build());
+        assert!(game.wall_at(33, 32));
+    }
+
+    #[test]
+    fn attack_cooldown_is_shared_by_touch_and_keyboard_actions() {
+        let mut game = Game::new();
+        game.save.creatures.push(Creature {
+            x: game.save.player[0] + 20.0,
+            y: game.save.player[1],
+            health: 2,
+        });
+        assert!(game.try_attack());
+        let health_after_first_hit = game.save.creatures[0].health;
+        assert!(!game.try_attack());
+        assert_eq!(game.save.creatures[0].health, health_after_first_hit);
+    }
+
+    #[test]
+    fn respawn_restores_player_without_resetting_world_progress() {
+        let mut game = Game::new();
+        game.save.health = 0.0;
+        game.save.wood = 23;
+        game.save.stone = 11;
+        game.respawn();
+        assert_eq!(game.save.health, 100.0);
+        assert_eq!(game.save.wood, 23);
+        assert_eq!(game.save.stone, 11);
+        assert_eq!(game.save.player, [32.5 * TILE, 32.5 * TILE]);
+    }
+
+    #[test]
+    fn invalid_save_state_is_rejected() {
+        let mut value = serde_json::to_value(Game::new().save).unwrap();
+        value["health"] = serde_json::json!(150.0);
+        assert!(Game::load(&serde_json::to_vec(&value).unwrap()).is_none());
+
+        let mut value = serde_json::to_value(Game::new().save).unwrap();
+        value["player"][0] = serde_json::json!("not-a-number");
+        assert!(Game::load(&serde_json::to_vec(&value).unwrap()).is_none());
+
+        let mut value = serde_json::to_value(Game::new().save).unwrap();
+        value["format_version"] = serde_json::json!(SAVE_VERSION + 1);
+        assert!(Game::load(&serde_json::to_vec(&value).unwrap()).is_none());
+    }
+
+    #[test]
+    fn save_load_recovers_backup_after_corruption() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory =
+            std::env::temp_dir().join(format!("fsl-game-recovery-{}-{unique}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("save.json");
+        let backup = PathBuf::from(format!("{}.bak", path.display()));
+        let corrupt = PathBuf::from(format!("{}.corrupt", path.display()));
+        let valid_save = serde_json::to_vec(&Game::new().save).unwrap();
+
+        fs::write(&path, b"{ invalid json").unwrap();
+        fs::write(&backup, valid_save).unwrap();
+
+        let (recovered, warning) = load_game(&path);
+        assert_eq!(recovered.save.format_version, SAVE_VERSION);
+        assert_eq!(recovered.save.berries, 3);
+        assert!(warning.is_some());
+        assert!(corrupt.exists());
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn persist_game_versions_saves_and_keeps_previous_copy() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory =
+            std::env::temp_dir().join(format!("fsl-game-save-{}-{unique}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("save.json");
+        let backup = PathBuf::from(format!("{}.bak", path.display()));
+        let save_path = Ok(path.clone());
+
+        let mut game = Game::new();
+        game.save.wood = 5;
+        persist_game(&game, &save_path).unwrap();
+        game.save.wood = 18;
+        persist_game(&game, &save_path).unwrap();
+
+        let current = Game::load(&fs::read(&path).unwrap()).unwrap();
+        let previous = Game::load(&fs::read(&backup).unwrap()).unwrap();
+        assert_eq!(current.save.format_version, SAVE_VERSION);
+        assert_eq!(current.save.wood, 18);
+        assert_eq!(previous.save.wood, 5);
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn old_save_without_version_or_control_or_tool_fields_still_loads() {
         let mut value = serde_json::to_value(Game::new().save).unwrap();
         let object = value.as_object_mut().unwrap();
+        object.remove("format_version");
         object.remove("controls");
         object.remove("axe");
         object.remove("sword");
@@ -1520,5 +1884,6 @@ mod tests {
         assert!(!loaded.save.sword);
         assert!(!loaded.save.pickaxe);
         assert!(!loaded.save.armor);
+        assert_eq!(loaded.save.format_version, SAVE_VERSION);
     }
 }
