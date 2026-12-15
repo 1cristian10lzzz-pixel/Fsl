@@ -1261,8 +1261,7 @@ fn load_game(path: &PathBuf) -> (Game, Option<String>) {
     }
 }
 
-fn window_conf()
-    Conf {
+fn window_conf() -> Conf {
         window_title: "FSL: Refugio".into(),
         window_width: 960,
         window_height: 600,
