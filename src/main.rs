@@ -192,19 +192,33 @@ impl Game {
         let world_limit = MAP_SIZE as f32 * TILE;
         if save.format_version > SAVE_VERSION
             || save.cells.len() != MAP_SIZE * MAP_SIZE
-            || save.player.iter().any(|v| !v.is_finite() || *v < 0.0 || *v >= world_limit)
+            || save
+                .player
+                .iter()
+                .any(|v| !v.is_finite() || *v < 0.0 || *v >= world_limit)
             || !save.health.is_finite()
             || !(0.0..=100.0).contains(&save.health)
             || !save.hunger.is_finite()
             || !(0.0..=100.0).contains(&save.hunger)
             || !save.elapsed.is_finite()
             || save.elapsed < 0.0
-            || save.controls.buttons_offset.iter().any(|v| !v.is_finite() || v.abs() > 4096.0)
-            || save.controls.joystick_offset.iter().any(|v| !v.is_finite() || v.abs() > 4096.0)
+            || save
+                .controls
+                .buttons_offset
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 4096.0)
+            || save
+                .controls
+                .joystick_offset
+                .iter()
+                .any(|v| !v.is_finite() || v.abs() > 4096.0)
             || save.walls.iter().any(|w| {
                 Self::index(w[0] as i32, w[1] as i32).is_none() || !(0..=1).contains(&w[2])
             })
-            || save.campfires.iter().any(|p| Self::index(p[0] as i32, p[1] as i32).is_none())
+            || save
+                .campfires
+                .iter()
+                .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none())
         {
             return None;
         }
@@ -298,7 +312,11 @@ impl Game {
         if cell.ground == Ground::Water
             || self.wall_at(x, y)
             || (cell.resource.is_some() && !cell.depleted)
-            || self.save.campfires.iter().any(|p| p[0] as i32 == x && p[1] as i32 == y)
+            || self
+                .save
+                .campfires
+                .iter()
+                .any(|p| p[0] as i32 == x && p[1] as i32 == y)
         {
             return false;
         }
@@ -307,7 +325,11 @@ impl Game {
         if center.distance(player) < TILE * 0.65 {
             return false;
         }
-        !self.save.creatures.iter().any(|c| center.distance(vec2(c.x, c.y)) < TILE * 0.45)
+        !self
+            .save
+            .creatures
+            .iter()
+            .any(|c| center.distance(vec2(c.x, c.y)) < TILE * 0.45)
     }
 
     fn notify(&mut self, text: &str) {
@@ -651,11 +673,16 @@ impl Game {
     fn respawn(&mut self) {
         let center_x = (MAP_SIZE / 2) as i32;
         let center_y = (MAP_SIZE / 2) as i32;
-        let mut spawn = vec2((center_x as f32 + 0.5) * TILE, (center_y as f32 + 0.5) * TILE);
+        let mut spawn = vec2(
+            (center_x as f32 + 0.5) * TILE,
+            (center_y as f32 + 0.5) * TILE,
+        );
         if self.blocked(spawn) {
             'search: for radius in 1..MAP_SIZE as i32 {
                 for y in (center_y - radius).max(0)..=(center_y + radius).min(MAP_SIZE as i32 - 1) {
-                    for x in (center_x - radius).max(0)..=(center_x + radius).min(MAP_SIZE as i32 - 1) {
+                    for x in
+                        (center_x - radius).max(0)..=(center_x + radius).min(MAP_SIZE as i32 - 1)
+                    {
                         if (x - center_x).abs() + (y - center_y).abs() != radius {
                             continue;
                         }
@@ -671,7 +698,9 @@ impl Game {
         self.save.player = [spawn.x, spawn.y];
         self.save.health = 100.0;
         self.save.hunger = self.save.hunger.max(60.0).min(100.0);
-        self.save.creatures.retain(|c| vec2(c.x, c.y).distance(spawn) > TILE * 6.0);
+        self.save
+            .creatures
+            .retain(|c| vec2(c.x, c.y).distance(spawn) > TILE * 6.0);
         self.player_facing = vec2(0.0, 1.0);
         self.player_attack_cooldown = 0.0;
         self.damage_cooldown = 0.0;
@@ -1200,13 +1229,23 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         draw_rectangle(0.0, 0.0, w, h, Color::new(0.015, 0.025, 0.035, 0.82));
         let heading = "HAS CAIDO";
         let heading_size = measure_text(heading, None, 36, 1.0);
-        draw_text(heading, (w - heading_size.width) * 0.5, h * 0.43, 36.0,
-            Color::new(0.96, 0.79, 0.53, 1.0));
+        draw_text(
+            heading,
+            (w - heading_size.width) * 0.5,
+            h * 0.43,
+            36.0,
+            Color::new(0.96, 0.79, 0.53, 1.0),
+        );
         let detail = "Vuelve al refugio. Conservas tus recursos y construcciones.";
         let detail_size = measure_text(detail, None, 16, 1.0);
         draw_text(detail, (w - detail_size.width) * 0.5, h * 0.51, 16.0, WHITE);
         let respawn = respawn_button_rect(w, h);
-        draw_button("REAPARECER", respawn, pressed && inside(respawn, pointer), true);
+        draw_button(
+            "REAPARECER",
+            respawn,
+            pressed && inside(respawn, pointer),
+            true,
+        );
     }
     (buttons, joystick, message_rect)
 }
@@ -1219,8 +1258,8 @@ fn persist_game(game: &Game, save_path: &Result<PathBuf, String>) -> Result<(), 
     let path = save_path.as_ref().map_err(|error| error.clone())?;
     let mut save = game.save.clone();
     save.format_version = SAVE_VERSION;
-    let bytes = serde_json::to_vec(&save)
-        .map_err(|e| format!("No se pudo serializar la partida: {e}"))?;
+    let bytes =
+        serde_json::to_vec(&save).map_err(|e| format!("No se pudo serializar la partida: {e}"))?;
     persistence::atomic_write(path, &bytes)
         .map_err(|e| format!("No se pudo guardar la partida: {e}"))
 }
@@ -1236,7 +1275,10 @@ fn load_game(path: &PathBuf) -> (Game, Option<String>) {
             if let Ok(backup_bytes) = fs::read(&backup) {
                 if let Some(game) = Game::load(&backup_bytes) {
                     let _ = fs::copy(path, &corrupt);
-                    return (game, Some("Partida principal dañada: se recuperó la copia de seguridad.".into()));
+                    return (
+                        game,
+                        Some("Partida principal dañada: se recuperó la copia de seguridad.".into()),
+                    );
                 }
             }
             let _ = fs::copy(path, &corrupt);
@@ -1245,7 +1287,10 @@ fn load_game(path: &PathBuf) -> (Game, Option<String>) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             if let Ok(backup_bytes) = fs::read(&backup) {
                 if let Some(game) = Game::load(&backup_bytes) {
-                    return (game, Some("Se recuperó la partida desde la copia de seguridad.".into()));
+                    return (
+                        game,
+                        Some("Se recuperó la partida desde la copia de seguridad.".into()),
+                    );
                 }
             }
             (Game::new(), None)
@@ -1253,10 +1298,18 @@ fn load_game(path: &PathBuf) -> (Game, Option<String>) {
         Err(error) => {
             if let Ok(backup_bytes) = fs::read(&backup) {
                 if let Some(game) = Game::load(&backup_bytes) {
-                    return (game, Some(format!("No se pudo leer el archivo principal; se recuperó la copia: {error}")));
+                    return (
+                        game,
+                        Some(format!(
+                            "No se pudo leer el archivo principal; se recuperó la copia: {error}"
+                        )),
+                    );
                 }
             }
-            (Game::new(), Some(format!("No se pudo leer la partida: {error}")))
+            (
+                Game::new(),
+                Some(format!("No se pudo leer la partida: {error}")),
+            )
         }
     }
 }
@@ -1430,7 +1483,11 @@ async fn main() {
         let hit_material = taps.iter().any(|point| inside(material, *point));
         let hit_mode = taps.iter().any(|point| inside(mode, *point));
         let hit_fight = taps.iter().any(|point| inside(fight, *point));
-        if was_dead && taps.iter().any(|point| inside(respawn_button_rect(w, h), *point)) {
+        if was_dead
+            && taps
+                .iter()
+                .any(|point| inside(respawn_button_rect(w, h), *point))
+        {
             game.respawn();
             match persist_game(&game, &save_path) {
                 Ok(()) => game.save_error.clear(),
