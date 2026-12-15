@@ -1815,10 +1815,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!(
-            "fsl-game-recovery-{}-{unique}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("fsl-game-recovery-{}-{unique}", std::process::id()));
         fs::create_dir_all(&directory).unwrap();
         let path = directory.join("save.json");
         let backup = PathBuf::from(format!("{}.bak", path.display()));
@@ -1845,10 +1843,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let directory = std::env::temp_dir().join(format!(
-            "fsl-game-save-{}-{unique}",
-            std::process::id()
-        ));
+        let directory =
+            std::env::temp_dir().join(format!("fsl-game-save-{}-{unique}", std::process::id()));
         fs::create_dir_all(&directory).unwrap();
         let path = directory.join("save.json");
         let backup = PathBuf::from(format!("{}.bak", path.display()));
