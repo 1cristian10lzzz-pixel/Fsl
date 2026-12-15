@@ -5,7 +5,10 @@ use std::path::{Path, PathBuf};
 /// Replaces a save file only after its new contents have been written and synced.
 /// The previous valid file is copied to a sibling .bak file before replacement.
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
-    if let Some(parent) = path.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+    if let Some(parent) = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
         fs::create_dir_all(parent)?;
     }
 
@@ -51,10 +54,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let folder = std::env::temp_dir().join(format!(
-            "fsl-persistence-{}-{unique}",
-            std::process::id()
-        ));
+        let folder =
+            std::env::temp_dir().join(format!("fsl-persistence-{}-{unique}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let path = folder.join("world-save.json");
         let backup = PathBuf::from(format!("{}.bak", path.display()));
