@@ -1262,6 +1262,7 @@ fn load_game(path: &PathBuf) -> (Game, Option<String>) {
 }
 
 fn window_conf() -> Conf {
+    Conf {
         window_title: "FSL: Refugio".into(),
         window_width: 960,
         window_height: 600,
@@ -1366,6 +1367,7 @@ async fn main() {
         );
         let edit_layout = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
         let hit_edit_layout = taps.iter().any(|point| inside(edit_layout, *point));
+        let was_dead = game.save.health <= 0.0;
         if !was_dead && (hit_edit_layout || is_key_pressed(KeyCode::L)) {
             let was_editing = game.layout_mode;
             game.layout_mode = !game.layout_mode;
@@ -1428,7 +1430,6 @@ async fn main() {
         let hit_material = taps.iter().any(|point| inside(material, *point));
         let hit_mode = taps.iter().any(|point| inside(mode, *point));
         let hit_fight = taps.iter().any(|point| inside(fight, *point));
-        let was_dead = game.save.health <= 0.0;
         if was_dead && taps.iter().any(|point| inside(respawn_button_rect(w, h), *point)) {
             game.respawn();
             match persist_game(&game, &save_path) {
