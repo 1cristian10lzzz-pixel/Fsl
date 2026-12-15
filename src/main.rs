@@ -192,6 +192,8 @@ impl Game {
         let world_limit = MAP_SIZE as f32 * TILE;
         if save.format_version > SAVE_VERSION
             || save.cells.len() != MAP_SIZE * MAP_SIZE
+            || save.walls.len() > MAP_SIZE * MAP_SIZE
+            || save.campfires.len() > MAP_SIZE * MAP_SIZE
             || save
                 .player
                 .iter()
@@ -1803,6 +1805,68 @@ mod tests {
         let mut value = serde_json::to_value(Game::new().save).unwrap();
         value["format_version"] = serde_json::json!(SAVE_VERSION + 1);
         assert!(Game::load(&serde_json::to_vec(&value).unwrap()).is_none());
+    }
+
+    #[test]
+    fn save_load_recovers_backup_after_corruption() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!(
+            "fsl-game-recovery-{}-{unique}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("save.json");
+        let backup = PathBuf::from(format!("{}.bak", path.display()));
+        let corrupt = PathBuf::from(format!("{}.corrupt", path.display()));
+        let valid_save = serde_json::to_vec(&Game::new().save).unwrap();
+
+        fs::write(&path, b"{ invalid json").unwrap();
+        fs::write(&backup, valid_save).unwrap();
+
+        let (recovered, warning) = load_game(&path);
+        assert_eq!(recovered.save.format_version, SAVE_VERSION);
+        assert_eq!(recovered.save.berries, 3);
+        assert!(warning.is_some());
+        assert!(corrupt.exists());
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn persist_game_versions_saves_and_keeps_previous_copy() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let unique = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let directory = std::env::temp_dir().join(format!(
+            "fsl-game-save-{}-{unique}",
+            std::process::id()
+        ));
+        fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("save.json");
+        let backup = PathBuf::from(format!("{}.bak", path.display()));
+        let save_path = Ok(path.clone());
+
+        let mut game = Game::new();
+        game.save.wood = 5;
+        persist_game(&game, &save_path).unwrap();
+        game.save.wood = 18;
+        persist_game(&game, &save_path).unwrap();
+
+        let current = Game::load(&fs::read(&path).unwrap()).unwrap();
+        let previous = Game::load(&fs::read(&backup).unwrap()).unwrap();
+        assert_eq!(current.save.format_version, SAVE_VERSION);
+        assert_eq!(current.save.wood, 18);
+        assert_eq!(previous.save.wood, 5);
+
+        fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]
