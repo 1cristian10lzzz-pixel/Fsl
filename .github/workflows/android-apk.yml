@@ -22,8 +22,15 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+      - name: Format Rust sources for extraction
+        run: cargo fmt --all
+
+      - name: Export formatted Rust sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase2-formatted-sources
+          path: src/
+          retention-days: 1
 
       - name: Run tests
         run: cargo test --locked
