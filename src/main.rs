@@ -1407,22 +1407,24 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     );
     draw_text(
         format!(
-            "Madera {}   Piedra {}   Bayas {}",
-            game.save.wood, game.save.stone, game.save.berries
+            "M{} P{} B{} Cu{} Fe{}",
+            game.save.wood, game.save.stone, game.save.berries,
+            game.save.copper_ore, game.save.iron_ore
         ),
         24.0,
         58.0,
-        16.0,
+        15.0,
         WHITE,
     );
     draw_text(
         format!(
-            "VIDA {:03.0}   HAMBRE {:03.0}",
-            game.save.health, game.save.hunger
+            "VIDA {:03.0}  HAMBRE {:03.0}  H{} P{} E{}",
+            game.save.health, game.save.hunger,
+            game.save.axe_durability, game.save.pickaxe_durability, game.save.sword_durability
         ),
         24.0,
         77.0,
-        13.0,
+        12.0,
         Color::new(0.90, 0.84, 0.70, 1.0),
     );
 
