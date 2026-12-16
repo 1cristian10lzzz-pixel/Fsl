@@ -26,7 +26,7 @@
 - [x] Conectar las recetas a botones funcionales en la mochila.
 - [x] Mostrar materiales, lingotes y estado del equipo en la interfaz.
 - [x] Mantener compatibilidad y migracion de partidas de Fase 1.
-- [ ] Confirmar pruebas y compilacion Android de esta fase en CI.
+- [x] Confirmar pruebas y compilacion Android de esta fase en CI.
 - [ ] Probar usabilidad, rendimiento y equilibrio en varios telefonos.
 
 ## Fase 3 — Contenido, optimizacion y entrega
