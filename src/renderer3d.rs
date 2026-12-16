@@ -1,5 +1,6 @@
 use super::{Ground, Resource, Save, MAP_SIZE, TILE};
 use macroquad::prelude::*;
+use std::collections::{HashMap, HashSet};
 
 /// Renderiza el mundo de supervivencia como un escenario voxel 3D.
 pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
@@ -7,6 +8,20 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
     let player_z = save.player[1] / TILE;
     let px = player_x.floor() as i32;
     let pz = player_z.floor() as i32;
+    let cells = if save.in_cave { &save.cave_cells } else { &save.cells };
+    // Indexa los muros y las zonas iluminadas una vez por fotograma, no por bloque.
+    let wall_map: HashMap<(i16, i16), i16> = save.walls.iter()
+        .map(|w| ((w[0], w[1]), w[2])).collect();
+    let mut torch_light = HashSet::new();
+    for torch in &save.torches {
+        for dz in -4_i32..=4 {
+            for dx in -4_i32..=4 {
+                if dx * dx + dz * dz <= 16 {
+                    torch_light.insert((torch[0] as i32 + dx, torch[1] as i32 + dz));
+                }
+            }
+        }
+    }
     let horizontal = zoom * pitch.cos();
     let camera = Camera3D {
         position: vec3(
@@ -25,7 +40,7 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
     for z in (pz - 14).max(0)..(pz + 15).min(MAP_SIZE as i32) {
         for x in (px - 14).max(0)..(px + 15).min(MAP_SIZE as i32) {
             let idx = z as usize * MAP_SIZE + x as usize;
-            let cell = save.cells[idx];
+            let cell = cells[idx];
             let center = vec3(x as f32 + 0.5, -0.12, z as f32 + 0.5);
             let ground_color = match cell.ground {
                 Ground::Grass => {
@@ -41,8 +56,20 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 Ground::Snow => Color::new(0.78, 0.84, 0.90, 1.0),
                 Ground::Rocky => Color::new(0.39, 0.40, 0.38, 1.0),
                 Ground::Moss => Color::new(0.20, 0.39, 0.26, 1.0),
+                Ground::CaveFloor => {
+                    if torch_light.contains(&(x, z)) {
+                        Color::new(0.28, 0.30, 0.25, 1.0)
+                    } else {
+                        Color::new(0.10, 0.12, 0.15, 1.0)
+                    }
+                }
+                Ground::CaveWall => Color::new(0.09, 0.11, 0.14, 1.0),
             };
-            draw_cube(center, vec3(1.0, 0.24, 1.0), None, ground_color);
+            if cell.ground == Ground::CaveWall {
+                draw_cube(vec3(x as f32 + 0.5, 0.55, z as f32 + 0.5), vec3(1.0, 1.1, 1.0), None, ground_color);
+            } else {
+                draw_cube(center, vec3(1.0, 0.24, 1.0), None, ground_color);
+            }
             if cell.ground == Ground::Water {
                 draw_cube(
                     vec3(x as f32 + 0.5, 0.015, z as f32 + 0.5),
@@ -122,6 +149,20 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                             );
                         }
                     }
+                    Some(Resource::Crystal) => {
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.38, z as f32 + 0.5),
+                            vec3(0.56, 0.76, 0.56),
+                            None,
+                            Color::new(0.17, 0.62, 0.82, 1.0),
+                        );
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.82, z as f32 + 0.5),
+                            vec3(0.22, 0.32, 0.22),
+                            None,
+                            Color::new(0.65, 0.94, 1.0, 1.0),
+                        );
+                    }
                     Some(Resource::IronOre) => {
                         draw_cube(
                             vec3(x as f32 + 0.5, 0.31, z as f32 + 0.5),
@@ -144,12 +185,8 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 }
             }
 
-            if let Some(wall) = save
-                .walls
-                .iter()
-                .find(|w| w[0] as i32 == x && w[1] as i32 == z)
-            {
-                let color = match wall[2] {
+            if let Some(wall_kind) = wall_map.get(&(x as i16, z as i16)) {
+                let color = match *wall_kind {
                     0 => Color::new(0.48, 0.29, 0.15, 1.0),
                     1 => Color::new(0.52, 0.56, 0.57, 1.0),
                     _ => Color::new(0.37, 0.44, 0.47, 1.0),
@@ -167,6 +204,39 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 );
             }
         }
+    }
+
+
+    if !save.in_cave {
+        for site in &save.cave_entrances {
+            let x = site[0] as f32;
+            let z = site[1] as f32;
+            if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+                draw_cube(vec3(x + 0.5, 0.12, z + 0.5), vec3(0.92, 0.18, 0.92), None, Color::new(0.30, 0.32, 0.34, 1.0));
+                draw_cube(vec3(x + 0.5, 0.17, z + 0.5), vec3(0.52, 0.045, 0.52), None, Color::new(0.015, 0.02, 0.025, 1.0));
+                for (dx, dz) in [(-0.34, -0.30), (0.34, -0.30), (-0.34, 0.30), (0.34, 0.30)] {
+                    draw_cube(vec3(x + 0.5 + dx, 0.28, z + 0.5 + dz), vec3(0.28, 0.32, 0.28), None, Color::new(0.43, 0.45, 0.46, 1.0));
+                }
+            }
+        }
+        for site in &save.ruins {
+            let x = site[0] as f32;
+            let z = site[1] as f32;
+            if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+                for (dx, dz, height) in [(-0.34, -0.34, 0.88), (0.34, -0.34, 0.68), (-0.34, 0.34, 0.72), (0.34, 0.34, 0.98)] {
+                    draw_cube(vec3(x + 0.5 + dx, height * 0.5, z + 0.5 + dz), vec3(0.30, height, 0.30), None, Color::new(0.43, 0.45, 0.44, 1.0));
+                }
+                draw_cube(vec3(x + 0.5, 0.20, z + 0.5), vec3(0.72, 0.34, 0.70), None, Color::new(0.30, 0.31, 0.29, 1.0));
+                if site[2] == 0 {
+                    draw_cube(vec3(x + 0.5, 0.40, z + 0.5), vec3(0.46, 0.22, 0.44), None, Color::new(0.56, 0.32, 0.10, 1.0));
+                    draw_cube(vec3(x + 0.5, 0.53, z + 0.5), vec3(0.48, 0.08, 0.46), None, Color::new(0.89, 0.66, 0.25, 1.0));
+                }
+            }
+        }
+    } else if (player_x - 32.5).abs() < 18.0 && (player_z - 32.5).abs() < 18.0 {
+        // Portal de regreso, visible desde el interior.
+        draw_cube(vec3(32.5, 0.16, 32.5), vec3(1.0, 0.22, 1.0), None, Color::new(0.28, 0.30, 0.33, 1.0));
+        draw_cube(vec3(32.5, 0.30, 32.5), vec3(0.56, 0.045, 0.56), None, Color::new(0.08, 0.24, 0.31, 1.0));
     }
 
     // Banco de trabajo: tablero, patas y detalles de herramienta.
@@ -275,7 +345,7 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         }
     }
 
-    for creature in &save.creatures {
+    for creature in save.creatures.iter().filter(|_| !save.in_cave) {
         let x = creature.x / TILE;
         let z = creature.y / TILE;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
@@ -363,14 +433,10 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
     }
 
     set_default_camera();
-    if night {
-        // Tinte nocturno en pantalla; la interfaz se dibuja después y queda legible.
-        draw_rectangle(
-            0.0,
-            0.0,
-            screen_width(),
-            screen_height(),
-            Color::new(0.025, 0.045, 0.13, 0.34),
-        );
+    if save.in_cave {
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.008, 0.014, 0.025, 0.48));
+    } else if night {
+        // Tinte nocturno; la interfaz se dibuja después y queda legible.
+        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.025, 0.045, 0.13, 0.34));
     }
 }

@@ -7,12 +7,15 @@ El proyecto no incluye codigo, mapas ni recursos propietarios de otros juegos.
 
 - Renderizador voxel 3D ligero con camara en tercera persona, orbita tactil y zoom por pellizco.
 - Mundo determinista con praderas, musgo, rocas, arena, nieve y agua.
+- Cuevas subterráneas transitables con túneles, cámaras, cristales y regreso a la superficie.
+- Ruinas antiguas explorables con botín único y ubicaciones persistentes.
 - Recursos basicos y minerales de cobre y hierro en el bioma rocoso.
 - Supervivencia: hambre, salud, ciclo dia/noche, guardado automatico y criaturas hostiles.
 - Herramientas y armadura con durabilidad, rotura y reparacion.
 - Banco de trabajo para equipo avanzado y horno para fundir minerales.
 - Lingotes de cobre y hierro, antorchas, fogatas y tres tipos de muros.
 - Sombras, lobos y golems con comportamientos, resistencia y botines distintos.
+- Renderizado optimizado con ventana de visibilidad, índice de muros y zonas de antorcha precalculadas por fotograma.
 - Mochila conectada a recetas, estaciones y fundicion.
 - Guardado atomico, copia .bak, recuperacion y migracion de partidas.
 - Joystick y botones tactiles movibles por separado; sensibilidad de camara ajustable.
@@ -56,6 +59,6 @@ El flujo **Android ARM64 APK** ejecuta formato y pruebas, compila el APK y valid
 ## Pendiente
 
 - Probar instalacion, controles y sesiones largas en telefonos reales.
-- Añadir cuevas, estructuras y progresion de exploracion.
-- Optimizar chunks, mallas, iluminacion, memoria y consumo.
-- Mejorar animaciones, audio, modelos, efectos y pulido visual.
+- Mejorar animaciones y añadir audio original con pruebas auditivas en Android.
+- Medir y ajustar consumo, memoria y rendimiento en teléfonos físicos; el renderizador actual sigue usando un mapa de 64 × 64 casillas y no es todavía un mundo infinito por chunks.
+- Probar iluminación y sesiones largas en dispositivos físicos.

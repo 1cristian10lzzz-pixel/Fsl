@@ -31,11 +31,14 @@
 
 ## Fase 3 — Contenido, optimizacion y entrega
 
-- [ ] Añadir estructuras, cuevas y progresion de exploracion.
-- [ ] Optimizar chunks, mallas, iluminacion, memoria y consumo.
-- [ ] Mejorar animaciones, audio, modelos y efectos.
-- [ ] Ejecutar sesiones largas y pruebas fisicas en Android.
-- [ ] Generar APK firmado para distribucion y notas de version.
+- [x] Añadir ruinas explorables con botín persistente de una sola vez.
+- [x] Añadir entradas de cueva y red subterránea transitable con túneles, cámaras, minerales, cristales y salida.
+- [x] Migrar partidas anteriores a la versión 3 sin reiniciar su progreso.
+- [x] Reducir el coste de dibujado de muros y zonas iluminadas mediante índices por fotograma y mostrar una LOD visual simplificada en los bloques lejanos.
+- [ ] Añadir audio original y ampliar animaciones/efectos.
+- [ ] Medir consumo, memoria y rendimiento con sesiones largas en teléfonos físicos.
+- [ ] Probar controles, cuevas, ruinas y guardado en dispositivos Android reales.
+- [ ] Preparar firma de distribución con una clave privada del propietario y publicar notas de versión.
 
 ## Alcance
 
