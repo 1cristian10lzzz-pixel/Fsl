@@ -723,6 +723,9 @@ impl Game {
         if self.use_cave_entrance() {
             return true;
         }
+        if self.loot_ruin() {
+            return true;
+        }
         let player = vec2(self.save.player[0], self.save.player[1]);
         let (px, py) = Self::tile_at(player);
         let mut nearest: Option<(usize, f32)> = None;
@@ -741,9 +744,6 @@ impl Game {
             }
         }
         let Some((i, _)) = nearest else {
-            if self.loot_ruin() {
-                return true;
-            }
             self.notify("No hay recursos cerca.");
             return false;
         };
@@ -2918,8 +2918,11 @@ mod tests {
         let mut game = Game::new();
         let site = game.save.ruins[0];
         game.save.player = [(site[0] as f32 + 0.5) * TILE, (site[1] as f32 + 0.5) * TILE];
+        let nearby_resource = Game::index(site[0] as i32 + 1, site[1] as i32).unwrap();
+        game.save.cells[nearby_resource].resource = Some(Resource::Tree);
+        game.save.cells[nearby_resource].depleted = false;
         let before = (game.save.wood, game.save.stone, game.save.crystals);
-        assert!(game.loot_ruin());
+        assert!(game.gather());
         let after = (game.save.wood, game.save.stone, game.save.crystals);
         assert_eq!(after.0 - before.0, 10);
         assert_eq!(after.1 - before.1, 12);
