@@ -10,7 +10,10 @@ mod renderer3d;
 const MAP_SIZE: usize = 64;
 const TILE: f32 = 40.0;
 const SAVE_FILE: &str = "refugio-save.json";
-const SAVE_VERSION: u32 = 1;
+const SAVE_VERSION: u32 = 2;
+const TOOL_MAX_DURABILITY: u16 = 100;
+
+fn default_camera_sensitivity() -> f32 { 1.0 }
 const PLAYER_RADIUS: f32 = TILE * 0.18;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -18,6 +21,8 @@ enum Resource {
     Tree,
     Rock,
     BerryBush,
+    CopperOre,
+    IronOre,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -27,6 +32,8 @@ enum Ground {
     Water,
     Sand,
     Snow,
+    Rocky,
+    Moss,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -36,11 +43,24 @@ struct Cell {
     depleted: bool,
 }
 
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+enum CreatureKind {
+    Shade,
+    Wolf,
+    Golem,
+}
+
+impl Default for CreatureKind {
+    fn default() -> Self { Self::Shade }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct Creature {
     x: f32,
     y: f32,
     health: u8,
+    #[serde(default)]
+    kind: CreatureKind,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -58,16 +78,40 @@ struct Save {
     pickaxe: bool,
     #[serde(default)]
     armor: bool,
+    #[serde(default)]
+    axe_durability: u16,
+    #[serde(default)]
+    pickaxe_durability: u16,
+    #[serde(default)]
+    sword_durability: u16,
+    #[serde(default)]
+    armor_durability: u16,
+    #[serde(default = "default_camera_sensitivity")]
+    camera_sensitivity: f32,
     cells: Vec<Cell>,
     wood: u32,
     stone: u32,
     berries: u32,
+    #[serde(default)]
+    copper_ore: u32,
+    #[serde(default)]
+    iron_ore: u32,
+    #[serde(default)]
+    copper_ingots: u32,
+    #[serde(default)]
+    iron_ingots: u32,
     health: f32,
     hunger: f32,
     walls: Vec<[i16; 3]>,
     creatures: Vec<Creature>,
     #[serde(default)]
     campfires: Vec<[i16; 2]>,
+    #[serde(default)]
+    workbenches: Vec<[i16; 2]>,
+    #[serde(default)]
+    furnaces: Vec<[i16; 2]>,
+    #[serde(default)]
+    torches: Vec<[i16; 2]>,
     elapsed: f32,
 }
 
@@ -124,6 +168,10 @@ impl Game {
                     Ground::Sand
                 } else if x > 53 {
                     Ground::Snow
+                } else if x > 40 && x <= 53 {
+                    Ground::Rocky
+                } else if x > 18 && x < 37 && y > 8 && y < 24 && n.is_multiple_of(3) {
+                    Ground::Moss
                 } else if n.is_multiple_of(11) {
                     Ground::Dirt
                 } else {
@@ -131,6 +179,13 @@ impl Game {
                 };
                 let resource = if center_dist < 3.0 || ground == Ground::Water {
                     None
+                } else if ground == Ground::Rocky {
+                    match n % 9 {
+                        0..=3 => Some(Resource::Rock),
+                        4..=5 => Some(Resource::CopperOre),
+                        6 => Some(Resource::IronOre),
+                        _ => None,
+                    }
                 } else {
                     match n % 15 {
                         0..=2 => Some(Resource::Tree),
@@ -155,15 +210,27 @@ impl Game {
                 sword: false,
                 pickaxe: false,
                 armor: false,
+                axe_durability: 0,
+                pickaxe_durability: 0,
+                sword_durability: 0,
+                armor_durability: 0,
+                camera_sensitivity: default_camera_sensitivity(),
                 cells,
                 wood: 0,
                 stone: 0,
                 berries: 3,
+                copper_ore: 0,
+                iron_ore: 0,
+                copper_ingots: 0,
+                iron_ingots: 0,
                 health: 100.0,
                 hunger: 100.0,
                 walls: Vec::new(),
                 creatures: Vec::new(),
                 campfires: Vec::new(),
+                workbenches: Vec::new(),
+                furnaces: Vec::new(),
+                torches: Vec::new(),
                 elapsed: 0.0,
             },
             build_mode: false,
@@ -193,7 +260,20 @@ impl Game {
         if save.format_version > SAVE_VERSION
             || save.cells.len() != MAP_SIZE * MAP_SIZE
             || save.walls.len() > MAP_SIZE * MAP_SIZE
-            || save.campfires.len() > MAP_SIZE * MAP_SIZE
+            || save.campfires.len() > 64
+            || save.workbenches.len() > 64
+            || save.furnaces.len() > 64
+            || save.torches.len() > MAP_SIZE * MAP_SIZE
+            || save.axe_durability > TOOL_MAX_DURABILITY
+            || save.pickaxe_durability > TOOL_MAX_DURABILITY
+            || save.sword_durability > TOOL_MAX_DURABILITY
+            || save.armor_durability > TOOL_MAX_DURABILITY
+            || !save.camera_sensitivity.is_finite()
+            || !(0.25..=2.0).contains(&save.camera_sensitivity)
+            || save.copper_ore > 999_999
+            || save.iron_ore > 999_999
+            || save.copper_ingots > 999_999
+            || save.iron_ingots > 999_999
             || save
                 .player
                 .iter()
@@ -215,15 +295,23 @@ impl Game {
                 .iter()
                 .any(|v| !v.is_finite() || v.abs() > 4096.0)
             || save.walls.iter().any(|w| {
-                Self::index(w[0] as i32, w[1] as i32).is_none() || !(0..=1).contains(&w[2])
+                Self::index(w[0] as i32, w[1] as i32).is_none() || !(0..=2).contains(&w[2])
             })
             || save
                 .campfires
                 .iter()
+                .chain(save.workbenches.iter())
+                .chain(save.furnaces.iter())
+                .chain(save.torches.iter())
                 .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none())
         {
             return None;
         }
+        // Upgrade tool flags from older saves without resetting player progress.
+        if save.axe && save.axe_durability == 0 { save.axe_durability = TOOL_MAX_DURABILITY; }
+        if save.pickaxe && save.pickaxe_durability == 0 { save.pickaxe_durability = TOOL_MAX_DURABILITY; }
+        if save.sword && save.sword_durability == 0 { save.sword_durability = TOOL_MAX_DURABILITY; }
+        if save.armor && save.armor_durability == 0 { save.armor_durability = TOOL_MAX_DURABILITY; }
         save.creatures.retain(|c| {
             if !c.x.is_finite() || !c.y.is_finite() || c.health == 0 {
                 return false;
