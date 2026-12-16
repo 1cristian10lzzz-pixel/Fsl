@@ -1151,6 +1151,49 @@ fn inside(rect: Rect, p: Vec2) -> bool {
     p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h
 }
 
+fn inventory_panel_rect(width: f32, height: f32) -> Rect {
+    let panel_width = (width - 24.0).min(620.0).max(280.0);
+    let panel_height = (height - 24.0).min(296.0).max(220.0);
+    Rect::new(
+        (width - panel_width) * 0.5,
+        (height - panel_height) * 0.5,
+        panel_width,
+        panel_height,
+    )
+}
+
+fn inventory_action_rects(width: f32, height: f32) -> [Rect; 11] {
+    let panel = inventory_panel_rect(width, height);
+    let gap = 6.0;
+    let side = 14.0;
+    let button_width = (panel.w - side * 2.0 - gap * 3.0) / 4.0;
+    let button_height = 30.0;
+    let x = panel.x + side;
+    let row1 = panel.y + panel.h - 120.0;
+    let row2 = row1 + 38.0;
+    let row3 = row2 + 38.0;
+    [
+        Rect::new(x, row1, button_width, button_height),
+        Rect::new(x + button_width + gap, row1, button_width, button_height),
+        Rect::new(x + (button_width + gap) * 2.0, row1, button_width, button_height),
+        Rect::new(x + (button_width + gap) * 3.0, row1, button_width, button_height),
+        Rect::new(x, row2, button_width, button_height),
+        Rect::new(x + button_width + gap, row2, button_width, button_height),
+        Rect::new(x + (button_width + gap) * 2.0, row2, button_width, button_height),
+        Rect::new(x + (button_width + gap) * 3.0, row2, button_width, button_height),
+        Rect::new(x, row3, (panel.w - side * 2.0 - gap) / 2.0, button_height),
+        Rect::new(x + (panel.w - side * 2.0 - gap) / 2.0 + gap, row3, (panel.w - side * 2.0 - gap) / 2.0, button_height),
+        Rect::new(panel.x + panel.w - 88.0, panel.y + 9.0, 76.0, 28.0),
+    ]
+}
+
+fn camera_sensitivity_rects(width: f32) -> (Rect, Rect) {
+    (
+        Rect::new(width - 250.0, 92.0, 54.0, 42.0),
+        Rect::new(width - 190.0, 92.0, 54.0, 42.0),
+    )
+}
+
 fn draw_scene(game: &Game, camera: Vec2) {
     let width = screen_width();
     let height = screen_height();
@@ -1476,116 +1519,62 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         );
     }
     if game.inventory_open {
-        let panel = Rect::new(w * 0.5 - 190.0, h * 0.5 - 175.0, 380.0, 350.0);
-        draw_rectangle(
-            panel.x,
-            panel.y,
-            panel.w,
-            panel.h,
-            Color::new(0.07, 0.10, 0.08, 0.97),
-        );
+        let panel = inventory_panel_rect(w, h);
+        let buttons = inventory_action_rects(w, h);
+        draw_rectangle(panel.x, panel.y, panel.w, panel.h, Color::new(0.045, 0.075, 0.065, 0.98));
         draw_rectangle_lines(
-            panel.x,
-            panel.y,
-            panel.w,
-            panel.h,
-            2.0,
+            panel.x, panel.y, panel.w, panel.h, 2.0,
             Color::new(0.82, 0.72, 0.46, 0.95),
         );
         draw_text(
-            "MOCHILA Y FABRICACION",
-            panel.x + 18.0,
-            panel.y + 32.0,
-            20.0,
+            "MOCHILA · FABRICACION",
+            panel.x + 14.0, panel.y + 29.0, 19.0,
             Color::new(0.95, 0.82, 0.53, 1.0),
         );
+        draw_button("CERRAR", buttons[10], pressed && inside(buttons[10], pointer), false);
+        let ink = Color::new(0.92, 0.93, 0.87, 1.0);
+        let muted = Color::new(0.74, 0.79, 0.72, 1.0);
         draw_text(
-            format!(
-                "Madera: {}      Piedra: {}",
-                game.save.wood, game.save.stone
-            ),
-            panel.x + 20.0,
-            panel.y + 68.0,
-            17.0,
-            WHITE,
+            format!("Madera {}   Piedra {}   Bayas {}", game.save.wood, game.save.stone, game.save.berries),
+            panel.x + 14.0, panel.y + 57.0, 14.0, ink,
         );
         draw_text(
-            format!(
-                "Bayas: {}       Hambre: {:0.0}%",
-                game.save.berries, game.save.hunger
-            ),
-            panel.x + 20.0,
-            panel.y + 96.0,
-            17.0,
-            WHITE,
+            format!("Cobre {}   Hierro {}   Lingotes Cu {} / Fe {}", game.save.copper_ore, game.save.iron_ore, game.save.copper_ingots, game.save.iron_ingots),
+            panel.x + 14.0, panel.y + 78.0, 14.0, ink,
         );
         draw_text(
-            "Muros madera: 3 madera cada uno",
-            panel.x + 20.0,
-            panel.y + 142.0,
-            15.0,
-            LIGHTGRAY,
-        );
-        draw_text(
-            "Muros piedra: 2 piedra cada uno",
-            panel.x + 20.0,
-            panel.y + 168.0,
-            15.0,
-            LIGHTGRAY,
+            format!("Vida {:03.0}   Hambre {:03.0}", game.save.health, game.save.hunger),
+            panel.x + 14.0, panel.y + 99.0, 14.0, ink,
         );
         draw_text(
             format!(
-                "Hacha: {}   Pico: {}   Espada: {}   Armadura: {}",
-                if game.save.axe { "SI" } else { "NO" },
-                if game.save.pickaxe { "SI" } else { "NO" },
-                if game.save.sword { "SI" } else { "NO" },
-                if game.save.armor { "SI" } else { "NO" }
+                "Hacha {}  Pico {}  Espada {}  Armadura {}",
+                game.save.axe_durability, game.save.pickaxe_durability,
+                game.save.sword_durability, game.save.armor_durability
             ),
-            panel.x + 20.0,
-            panel.y + 188.0,
-            15.0,
-            LIGHTGRAY,
+            panel.x + 14.0, panel.y + 126.0, 13.0, muted,
         );
         draw_text(
             format!(
-                "Fogatas: {}   Protegen de enemigos en un radio corto",
-                game.save.campfires.len()
+                "Banco {}   Horno {}   Fogatas {}   Antorchas {}",
+                game.save.workbenches.len(), game.save.furnaces.len(),
+                game.save.campfires.len(), game.save.torches.len()
             ),
-            panel.x + 20.0,
-            panel.y + 214.0,
-            13.0,
-            LIGHTGRAY,
+            panel.x + 14.0, panel.y + 148.0, 13.0, muted,
         );
-        draw_button(
-            "HACHA",
-            Rect::new(panel.x + 14.0, panel.y + 248.0, 108.0, 36.0),
-            false,
-            false,
+        let labels = [
+            "HACHA", "PICO", "ESPADA", "ARMADURA",
+            "FOGATA", "BANCO", "HORNO", "ANTORCHA",
+            "FUNDIR COBRE", "FUNDIR HIERRO",
+        ];
+        for (index, label) in labels.iter().enumerate() {
+            draw_button(*label, buttons[index], pressed && inside(buttons[index], pointer), index >= 4);
+        }
+        draw_text(
+            "Equipo avanzado y fundición requieren estar cerca de su estación.",
+            panel.x + 14.0, panel.y + 170.0, 11.0, muted,
         );
-        draw_button(
-            "PICO",
-            Rect::new(panel.x + 136.0, panel.y + 248.0, 108.0, 36.0),
-            false,
-            false,
-        );
-        draw_button(
-            "ESPADA",
-            Rect::new(panel.x + 258.0, panel.y + 248.0, 108.0, 36.0),
-            false,
-            false,
-        );
-        draw_button(
-            "FOGATA 5M/2P",
-            Rect::new(panel.x + 14.0, panel.y + 288.0, 170.0, 36.0),
-            false,
-            true,
-        );
-        draw_button(
-            "ARMADURA 8M/6P",
-            Rect::new(panel.x + 196.0, panel.y + 288.0, 170.0, 36.0),
-            false,
-            false,
-        );
+        let _ = ink;
     }
     if game.save.health <= 0.0 {
         draw_rectangle(0.0, 0.0, w, h, Color::new(0.015, 0.025, 0.035, 0.82));
