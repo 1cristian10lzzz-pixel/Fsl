@@ -1218,6 +1218,8 @@ fn draw_scene(game: &Game, camera: Vec2) {
                 Ground::Water => Color::new(0.20, 0.42, 0.53, 1.0),
                 Ground::Sand => Color::new(0.72, 0.63, 0.39, 1.0),
                 Ground::Snow => Color::new(0.78, 0.84, 0.88, 1.0),
+                Ground::Rocky => Color::new(0.39, 0.40, 0.38, 1.0),
+                Ground::Moss => Color::new(0.20, 0.39, 0.26, 1.0),
             };
             draw_rectangle(screen.x, screen.y, TILE + 1.0, TILE + 1.0, base);
             match cell.resource.filter(|_| !cell.depleted) {
@@ -1287,6 +1289,16 @@ fn draw_scene(game: &Game, camera: Vec2) {
                         2.2,
                         Color::new(0.90, 0.33, 0.27, 1.0),
                     );
+                }
+                Some(Resource::CopperOre) | Some(Resource::IronOre) => {
+                    let ore_color = if cell.resource == Some(Resource::CopperOre) {
+                        Color::new(0.78, 0.39, 0.20, 1.0)
+                    } else {
+                        Color::new(0.72, 0.76, 0.80, 1.0)
+                    };
+                    draw_circle(screen.x + 20.0, screen.y + 24.0, 11.0, Color::new(0.40, 0.42, 0.43, 1.0));
+                    draw_circle(screen.x + 15.0, screen.y + 20.0, 3.4, ore_color);
+                    draw_circle(screen.x + 25.0, screen.y + 27.0, 3.4, ore_color);
                 }
                 None => {
                     if hash(x as u32, y as u32).is_multiple_of(17) && cell.ground == Ground::Grass {
@@ -1434,10 +1446,10 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
         if game.build_mode { "COLOCAR" } else { "USAR" },
         "MOCHILA",
         "BAYAS",
-        if game.selected_wall == 0 {
-            "MADERA"
-        } else {
-            "PIEDRA"
+        match game.selected_wall {
+            0 => "MADERA",
+            1 => "PIEDRA",
+            _ => "REFORZADO",
         },
         if game.build_mode {
             "MODO: OBRA"
@@ -1919,6 +1931,9 @@ async fn main() {
             if is_key_pressed(KeyCode::Key2) {
                 game.selected_wall = 1;
             }
+            if is_key_pressed(KeyCode::Key3) {
+                game.selected_wall = 2;
+            }
             if is_key_pressed(KeyCode::E) {
                 dirty |= game.gather();
             }
@@ -1936,7 +1951,7 @@ async fn main() {
                 dirty |= game.eat();
             }
             if hit_material {
-                game.selected_wall = 1 - game.selected_wall;
+                game.selected_wall = (game.selected_wall + 1) % 3;
             }
             if hit_mode {
                 game.build_mode = !game.build_mode;
