@@ -852,34 +852,58 @@ impl Game {
             .save
             .creatures
             .iter()
-            .position(|c| player.distance(vec2(c.x, c.y)) < 78.0)
+            .position(|creature| player.distance(vec2(creature.x, creature.y)) < 78.0)
         else {
             self.notify("No hay criaturas cerca.");
             return false;
         };
-        let damage = if self.save.sword { 2 } else { 1 };
+        let kind = self.save.creatures[i].kind;
+        let has_sword = self.save.sword_durability > 0;
+        let damage = if has_sword { 3 } else { 1 };
         if self.save.creatures[i].health > damage {
             self.save.creatures[i].health -= damage;
-            self.notify("Has golpeado a la criatura.");
+            self.notify(if has_sword { "Golpe fuerte con espada." } else { "Has golpeado a la criatura." });
         } else {
             self.save.creatures.remove(i);
-            self.save.wood += 1;
-            self.notify("La criatura huyo. Madera +1");
+            match kind {
+                CreatureKind::Shade => {
+                    self.save.wood = self.save.wood.saturating_add(1);
+                    self.notify("Sombra derrotada: madera +1.");
+                }
+                CreatureKind::Wolf => {
+                    self.save.berries = self.save.berries.saturating_add(2);
+                    self.notify("Lobo derrotado: bayas +2.");
+                }
+                CreatureKind::Golem => {
+                    self.save.iron_ore = self.save.iron_ore.saturating_add(1);
+                    self.save.stone = self.save.stone.saturating_add(2);
+                    self.notify("Gólem derrotado: hierro +1, piedra +2.");
+                }
+            }
+        }
+        if has_sword {
+            self.wear_sword();
         }
         true
     }
 
+
     fn update_creatures(&mut self, dt: f32) {
         let player = vec2(self.save.player[0], self.save.player[1]);
-        let mut was_hit = false;
+        let mut incoming_damage: f32 = 0.0;
         let cells = &self.save.cells;
         let walls = &self.save.walls;
         let campfires = &self.save.campfires;
         for creature in &mut self.save.creatures {
             let pos = vec2(creature.x, creature.y);
             let delta = player - pos;
-            if delta.length() < 260.0 && delta.length() > 25.0 {
-                let step = delta.normalize() * 36.0 * dt;
+            let (speed, damage, contact_range) = match creature.kind {
+                CreatureKind::Shade => (36.0, 7.0, 25.0),
+                CreatureKind::Wolf => (54.0, 5.0, 28.0),
+                CreatureKind::Golem => (22.0, 12.0, 32.0),
+            };
+            if delta.length() < 280.0 && delta.length() > contact_range {
+                let step = delta.normalize() * speed * dt;
                 let next = pos + step;
                 let (tx, ty) = Self::tile_at(next);
                 let blocked = Self::index(tx, ty)
@@ -888,23 +912,34 @@ impl Game {
                     || walls.iter().any(|w| w[0] as i32 == tx && w[1] as i32 == ty);
                 let protected = campfires.iter().any(|p| {
                     let center = vec2((p[0] as f32 + 0.5) * TILE, (p[1] as f32 + 0.5) * TILE);
-                    next.distance(center) <= 92.0
+                    next.distance(center) <= 100.0
                 });
                 if !blocked && !protected {
                     creature.x = next.x;
                     creature.y = next.y;
                 }
-            } else if delta.length() <= 25.0 && self.damage_cooldown <= 0.0 {
-                was_hit = true;
+            } else if delta.length() <= contact_range {
+                incoming_damage = incoming_damage.max(damage);
             }
         }
-        if was_hit && self.damage_cooldown <= 0.0 {
-            let damage = if self.save.armor { 3.0 } else { 7.0 };
-            self.save.health = (self.save.health - damage).max(0.0);
+        if incoming_damage > 0.0 && self.damage_cooldown <= 0.0 {
+            if self.save.armor_durability > 0 {
+                let reduced = (incoming_damage * 0.42).ceil();
+                self.save.health = (self.save.health - reduced).max(0.0);
+                self.save.armor_durability = self.save.armor_durability.saturating_sub(1);
+                if self.save.armor_durability == 0 {
+                    self.notify("La armadura se ha roto. Repara el equipo en el banco.");
+                } else {
+                    self.notify(format!("La armadura resistió el golpe · durabilidad {}", self.save.armor_durability).as_str());
+                }
+            } else {
+                self.save.health = (self.save.health - incoming_damage).max(0.0);
+                self.notify("Una criatura te ha alcanzado. ¡Huye!");
+            }
             self.damage_cooldown = 1.0;
-            self.notify("Una criatura te ha alcanzado. ¡Huye!");
         }
     }
+
 
     fn update(&mut self, dt: f32, movement: Vec2) -> bool {
         if self.save.health <= 0.0 {
@@ -951,10 +986,24 @@ impl Game {
                     && !self.wall_at(x, y)
                     && !self.near_campfire(spawn, 150.0)
                 {
+                    let roll = hash(self.save.elapsed as u32, 42) % 10;
+                    let kind = if roll == 0 {
+                        CreatureKind::Golem
+                    } else if roll <= 3 {
+                        CreatureKind::Wolf
+                    } else {
+                        CreatureKind::Shade
+                    };
+                    let health = match kind {
+                        CreatureKind::Shade => 2,
+                        CreatureKind::Wolf => 3,
+                        CreatureKind::Golem => 6,
+                    };
                     self.save.creatures.push(Creature {
                         x: spawn.x,
                         y: spawn.y,
-                        health: 2,
+                        health,
+                        kind,
                     });
                 }
             }
