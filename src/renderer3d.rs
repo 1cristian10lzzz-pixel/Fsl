@@ -1,6 +1,5 @@
 use super::{Ground, Resource, Save, MAP_SIZE, TILE};
 use macroquad::prelude::*;
-use std::collections::{HashMap, HashSet};
 
 /// Renderiza el mundo de supervivencia como un escenario voxel 3D.
 pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
@@ -8,16 +7,43 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
     let player_z = save.player[1] / TILE;
     let px = player_x.floor() as i32;
     let pz = player_z.floor() as i32;
-    let cells = if save.in_cave { &save.cave_cells } else { &save.cells };
-    // Indexa los muros y las zonas iluminadas una vez por fotograma, no por bloque.
-    let wall_map: HashMap<(i16, i16), i16> = save.walls.iter()
-        .map(|w| ((w[0], w[1]), w[2])).collect();
-    let mut torch_light = HashSet::new();
-    for torch in &save.torches {
-        for dz in -4_i32..=4 {
-            for dx in -4_i32..=4 {
-                if dx * dx + dz * dz <= 16 {
-                    torch_light.insert((torch[0] as i32 + dx, torch[1] as i32 + dz));
+    let cells = if save.in_cave {
+        &save.cave_cells
+    } else {
+        &save.cells
+    };
+    let active_torches = if save.in_cave {
+        &save.cave_torches
+    } else {
+        &save.torches
+    };
+    // Índices compactos creados una vez por fotograma: búsqueda O(1) y sin
+    // asignaciones por bloque en el bucle de renderizado.
+    let mut wall_map = [0_u8; MAP_SIZE * MAP_SIZE];
+    for wall in &save.walls {
+        let x = wall[0] as i32;
+        let z = wall[1] as i32;
+        if x >= 0 && z >= 0 && x < MAP_SIZE as i32 && z < MAP_SIZE as i32 {
+            wall_map[z as usize * MAP_SIZE + x as usize] = wall[2] as u8 + 1;
+        }
+    }
+    let mut torch_light = [false; MAP_SIZE * MAP_SIZE];
+    if save.in_cave {
+        for torch in active_torches {
+            let tx = torch[0] as i32;
+            let tz = torch[1] as i32;
+            for dz in -4_i32..=4 {
+                for dx in -4_i32..=4 {
+                    let x = tx + dx;
+                    let z = tz + dz;
+                    if dx * dx + dz * dz <= 16
+                        && x >= 0
+                        && z >= 0
+                        && x < MAP_SIZE as i32
+                        && z < MAP_SIZE as i32
+                    {
+                        torch_light[z as usize * MAP_SIZE + x as usize] = true;
+                    }
                 }
             }
         }
@@ -57,7 +83,7 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 Ground::Rocky => Color::new(0.39, 0.40, 0.38, 1.0),
                 Ground::Moss => Color::new(0.20, 0.39, 0.26, 1.0),
                 Ground::CaveFloor => {
-                    if torch_light.contains(&(x, z)) {
+                    if torch_light[idx] {
                         Color::new(0.28, 0.30, 0.25, 1.0)
                     } else {
                         Color::new(0.10, 0.12, 0.15, 1.0)
@@ -79,7 +105,10 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 );
             }
 
-            if !cell.depleted {
+            // Nivel de detalle por distancia: los objetos lejanos se simplifican
+            // a su terreno base; los objetos cercanos conservan su geometría completa.
+            let near_detail = (x - px).abs().max((z - pz).abs()) <= 10;
+            if near_detail && !cell.depleted {
                 match cell.resource {
                     Some(Resource::Tree) => {
                         draw_cube(
@@ -185,8 +214,9 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 }
             }
 
-            if let Some(wall_kind) = wall_map.get(&(x as i16, z as i16)) {
-                let color = match *wall_kind {
+            let wall_kind = wall_map[idx];
+            if wall_kind > 0 {
+                let color = match wall_kind - 1 {
                     0 => Color::new(0.48, 0.29, 0.15, 1.0),
                     1 => Color::new(0.52, 0.56, 0.57, 1.0),
                     _ => Color::new(0.37, 0.44, 0.47, 1.0),
@@ -212,10 +242,25 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
             let x = site[0] as f32;
             let z = site[1] as f32;
             if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
-                draw_cube(vec3(x + 0.5, 0.12, z + 0.5), vec3(0.92, 0.18, 0.92), None, Color::new(0.30, 0.32, 0.34, 1.0));
-                draw_cube(vec3(x + 0.5, 0.17, z + 0.5), vec3(0.52, 0.045, 0.52), None, Color::new(0.015, 0.02, 0.025, 1.0));
+                draw_cube(
+                    vec3(x + 0.5, 0.12, z + 0.5),
+                    vec3(0.92, 0.18, 0.92),
+                    None,
+                    Color::new(0.30, 0.32, 0.34, 1.0),
+                );
+                draw_cube(
+                    vec3(x + 0.5, 0.17, z + 0.5),
+                    vec3(0.52, 0.045, 0.52),
+                    None,
+                    Color::new(0.015, 0.02, 0.025, 1.0),
+                );
                 for (dx, dz) in [(-0.34, -0.30), (0.34, -0.30), (-0.34, 0.30), (0.34, 0.30)] {
-                    draw_cube(vec3(x + 0.5 + dx, 0.28, z + 0.5 + dz), vec3(0.28, 0.32, 0.28), None, Color::new(0.43, 0.45, 0.46, 1.0));
+                    draw_cube(
+                        vec3(x + 0.5 + dx, 0.28, z + 0.5 + dz),
+                        vec3(0.28, 0.32, 0.28),
+                        None,
+                        Color::new(0.43, 0.45, 0.46, 1.0),
+                    );
                 }
             }
         }
@@ -224,19 +269,49 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
             let z = site[1] as f32;
             if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
                 for (dx, dz, height) in [(-0.34, -0.34, 0.88), (0.34, -0.34, 0.68), (-0.34, 0.34, 0.72), (0.34, 0.34, 0.98)] {
-                    draw_cube(vec3(x + 0.5 + dx, height * 0.5, z + 0.5 + dz), vec3(0.30, height, 0.30), None, Color::new(0.43, 0.45, 0.44, 1.0));
+                    draw_cube(
+                        vec3(x + 0.5 + dx, height * 0.5, z + 0.5 + dz),
+                        vec3(0.30, height, 0.30),
+                        None,
+                        Color::new(0.43, 0.45, 0.44, 1.0),
+                    );
                 }
-                draw_cube(vec3(x + 0.5, 0.20, z + 0.5), vec3(0.72, 0.34, 0.70), None, Color::new(0.30, 0.31, 0.29, 1.0));
+                draw_cube(
+                    vec3(x + 0.5, 0.20, z + 0.5),
+                    vec3(0.72, 0.34, 0.70),
+                    None,
+                    Color::new(0.30, 0.31, 0.29, 1.0),
+                );
                 if site[2] == 0 {
-                    draw_cube(vec3(x + 0.5, 0.40, z + 0.5), vec3(0.46, 0.22, 0.44), None, Color::new(0.56, 0.32, 0.10, 1.0));
-                    draw_cube(vec3(x + 0.5, 0.53, z + 0.5), vec3(0.48, 0.08, 0.46), None, Color::new(0.89, 0.66, 0.25, 1.0));
+                    draw_cube(
+                        vec3(x + 0.5, 0.40, z + 0.5),
+                        vec3(0.46, 0.22, 0.44),
+                        None,
+                        Color::new(0.56, 0.32, 0.10, 1.0),
+                    );
+                    draw_cube(
+                        vec3(x + 0.5, 0.53, z + 0.5),
+                        vec3(0.48, 0.08, 0.46),
+                        None,
+                        Color::new(0.89, 0.66, 0.25, 1.0),
+                    );
                 }
             }
         }
     } else if (player_x - 32.5).abs() < 18.0 && (player_z - 32.5).abs() < 18.0 {
         // Portal de regreso, visible desde el interior.
-        draw_cube(vec3(32.5, 0.16, 32.5), vec3(1.0, 0.22, 1.0), None, Color::new(0.28, 0.30, 0.33, 1.0));
-        draw_cube(vec3(32.5, 0.30, 32.5), vec3(0.56, 0.045, 0.56), None, Color::new(0.08, 0.24, 0.31, 1.0));
+        draw_cube(
+            vec3(32.5, 0.16, 32.5),
+            vec3(1.0, 0.22, 1.0),
+            None,
+            Color::new(0.28, 0.30, 0.33, 1.0),
+        );
+        draw_cube(
+            vec3(32.5, 0.30, 32.5),
+            vec3(0.56, 0.045, 0.56),
+            None,
+            Color::new(0.08, 0.24, 0.31, 1.0),
+        );
     }
 
     // Banco de trabajo: tablero, patas y detalles de herramienta.
@@ -294,7 +369,7 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
     }
 
     // Antorchas: poste y llama luminosa.
-    for torch in &save.torches {
+    for torch in active_torches {
         let x = torch[0] as f32;
         let z = torch[1] as f32;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {

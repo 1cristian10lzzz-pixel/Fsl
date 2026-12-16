@@ -33,7 +33,8 @@ fn generate_cave_cells() -> Vec<Cell> {
             let east_room = (x as i32 - 48).pow(2) + (y as i32 - 32).pow(2) <= 8 * 8;
             let north_room = (x as i32 - 32).pow(2) + (y as i32 - 16).pow(2) <= 7 * 7;
             let south_room = (x as i32 - 32).pow(2) + (y as i32 - 48).pow(2) <= 8 * 8;
-            let floor = horizontal || vertical || west_room || east_room || north_room || south_room;
+            let floor =
+                horizontal || vertical || west_room || east_room || north_room || south_room;
             let n = hash(x as u32 + 131, y as u32 + 977);
             let resource = if floor && !(x == 32 && y == 32) {
                 match n % 41 {
@@ -47,7 +48,11 @@ fn generate_cave_cells() -> Vec<Cell> {
                 None
             };
             cells.push(Cell {
-                ground: if floor { Ground::CaveFloor } else { Ground::CaveWall },
+                ground: if floor {
+                    Ground::CaveFloor
+                } else {
+                    Ground::CaveWall
+                },
                 resource,
                 depleted: false,
             });
@@ -64,13 +69,21 @@ fn generate_surface_landmarks(cells: &mut [Cell]) -> (Vec<[i16; 3]>, Vec<[i16; 3
     let mut ruin_sites = Vec::new();
     for (x, y) in caves {
         if let Some(index) = Game::index(x as i32, y as i32) {
-            cells[index] = Cell { ground: Ground::Rocky, resource: None, depleted: false };
+            cells[index] = Cell {
+                ground: Ground::Rocky,
+                resource: None,
+                depleted: false,
+            };
             cave_entrances.push([x, y, 0]);
         }
     }
     for (x, y) in ruins {
         if let Some(index) = Game::index(x as i32, y as i32) {
-            cells[index] = Cell { ground: Ground::Dirt, resource: None, depleted: false };
+            cells[index] = Cell {
+                ground: Ground::Dirt,
+                resource: None,
+                depleted: false,
+            };
             ruin_sites.push([x, y, 0]);
         }
     }
@@ -168,6 +181,8 @@ struct Save {
     surface_player: [f32; 2],
     #[serde(default)]
     crystals: u32,
+    #[serde(default)]
+    cave_torches: Vec<[i16; 2]>,
     wood: u32,
     stone: u32,
     berries: u32,
@@ -303,6 +318,7 @@ impl Game {
                 in_cave: false,
                 surface_player: [32.5 * TILE, 32.5 * TILE],
                 crystals: 0,
+                cave_torches: Vec::new(),
                 wood: 0,
                 stone: 0,
                 berries: 3,
@@ -350,6 +366,7 @@ impl Game {
             || (!save.cave_cells.is_empty() && save.cave_cells.len() != MAP_SIZE * MAP_SIZE)
             || save.cave_entrances.len() > 8
             || save.ruins.len() > 8
+            || save.cave_torches.len() > MAP_SIZE * MAP_SIZE
             || save.crystals > 999_999
             || save.walls.len() > MAP_SIZE * MAP_SIZE
             || save.campfires.len() > 64
@@ -378,7 +395,10 @@ impl Game {
                 .cave_entrances
                 .iter()
                 .chain(save.ruins.iter())
-                .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none() || !(0..=1).contains(&p[2]))
+                .any(|p| {
+                    Self::index(p[0] as i32, p[1] as i32).is_none()
+                        || !(0..=1).contains(&p[2])
+                })
             || !save.health.is_finite()
             || !(0.0..=100.0).contains(&save.health)
             || !save.hunger.is_finite()
@@ -404,6 +424,7 @@ impl Game {
                 .chain(save.workbenches.iter())
                 .chain(save.furnaces.iter())
                 .chain(save.torches.iter())
+                .chain(save.cave_torches.iter())
                 .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none())
         {
             return None;
@@ -482,11 +503,19 @@ impl Game {
     }
 
     fn active_cells(&self) -> &[Cell] {
-        if self.save.in_cave { &self.save.cave_cells } else { &self.save.cells }
+        if self.save.in_cave {
+            &self.save.cave_cells
+        } else {
+            &self.save.cells
+        }
     }
 
     fn active_cells_mut(&mut self) -> &mut [Cell] {
-        if self.save.in_cave { &mut self.save.cave_cells } else { &mut self.save.cells }
+        if self.save.in_cave {
+            &mut self.save.cave_cells
+        } else {
+            &mut self.save.cells
+        }
     }
 
     fn wall_at(&self, x: i32, y: i32) -> bool {
@@ -540,8 +569,13 @@ impl Game {
                 .iter()
                 .chain(self.save.workbenches.iter())
                 .chain(self.save.furnaces.iter())
-                .chain(self.save.torches.iter())
                 .any(|p| p[0] as i32 == x && p[1] as i32 == y)
+            || (if self.save.in_cave {
+                self.save.cave_torches.iter()
+            } else {
+                self.save.torches.iter()
+            })
+            .any(|p| p[0] as i32 == x && p[1] as i32 == y)
             || (!self.save.in_cave
                 && (self.save.cave_entrances.iter().any(|p| p[0] as i32 == x && p[1] as i32 == y)
                     || self.save.ruins.iter().any(|p| p[0] as i32 == x && p[1] as i32 == y)))
@@ -661,7 +695,9 @@ impl Game {
                     (site[1] as f32 + 0.5) * TILE,
                 )) <= TILE * 1.8
         });
-        let Some(index) = site_index else { return false };
+        let Some(index) = site_index else {
+            return false;
+        };
         self.save.ruins[index][2] = 1;
         self.save.wood = self.save.wood.saturating_add(10);
         self.save.stone = self.save.stone.saturating_add(12);
@@ -708,7 +744,7 @@ impl Game {
             return false;
         }
 
-        self.active_cells()[i].depleted = true;
+        self.active_cells_mut()[i].depleted = true;
         match resource {
             Some(Resource::Tree) => {
                 let has_axe = self.save.axe_durability > 0;
@@ -1008,7 +1044,11 @@ impl Game {
             return false;
         }
         self.save.wood -= 2;
-        self.save.torches.push([x as i16, y as i16]);
+        if self.save.in_cave {
+            self.save.cave_torches.push([x as i16, y as i16]);
+        } else {
+            self.save.torches.push([x as i16, y as i16]);
+        }
         self.notify("Antorcha colocada.");
         true
     }
@@ -1784,6 +1824,28 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     draw_button("CAM -", camera_less, false, false);
     draw_button("CAM +", camera_more, false, false);
     let message_rect = Rect::new(w * 0.5 - 190.0, 140.0, 380.0, 38.0);
+    let player_pos = vec2(game.save.player[0], game.save.player[1]);
+    let cave_hint = if game.save.in_cave
+        && player_pos.distance(vec2(32.5 * TILE, 32.5 * TILE)) < TILE * 5.0
+    {
+        Some("USAR: volver a la superficie")
+    } else if game.save.in_cave {
+        Some("CUEVA: explora los tuneles y busca el portal central")
+    } else if game.save.cave_entrances.iter().any(|site| {
+        player_pos.distance(vec2((site[0] as f32 + 0.5) * TILE, (site[1] as f32 + 0.5) * TILE)) < TILE * 2.5
+    }) {
+        Some("USAR: entrar en la cueva")
+    } else if game.save.ruins.iter().any(|site| {
+        site[2] == 0
+            && player_pos.distance(vec2((site[0] as f32 + 0.5) * TILE, (site[1] as f32 + 0.5) * TILE)) < TILE * 2.5
+    }) {
+        Some("USAR: explorar las ruinas y recoger su botin")
+    } else {
+        None
+    };
+    if let Some(hint) = cave_hint {
+        draw_text(hint, 16.0, 118.0, 13.0, Color::new(0.88, 0.94, 0.90, 1.0));
+    }
     if game.message_timer > 0.0 {
         draw_rectangle(
             message_rect.x,
@@ -2665,6 +2727,7 @@ mod tests {
         object.remove("in_cave");
         object.remove("surface_player");
         object.remove("crystals");
+        object.remove("cave_torches");
         let bytes = serde_json::to_vec(&value).unwrap();
         let loaded = Game::load(&bytes).unwrap();
         assert_eq!(loaded.save.controls.buttons_offset, [0.0, 0.0]);
@@ -2682,6 +2745,7 @@ mod tests {
         assert!(!loaded.save.cave_entrances.is_empty());
         assert!(!loaded.save.ruins.is_empty());
         assert_eq!(loaded.save.crystals, 0);
+        assert!(loaded.save.cave_torches.is_empty());
         assert!(!loaded.save.in_cave);
     }
 
@@ -2783,11 +2847,24 @@ mod tests {
 
     #[test]
     fn cave_network_has_walkable_tunnels_walls_and_crystals() {
-        let game = Game::new();
+        let mut game = Game::new();
         assert_eq!(game.save.cave_cells.len(), MAP_SIZE * MAP_SIZE);
-        assert!(game.save.cave_cells.iter().any(|c| c.ground == Ground::CaveFloor));
-        assert!(game.save.cave_cells.iter().any(|c| c.ground == Ground::CaveWall));
-        assert!(game.save.cave_cells.iter().any(|c| c.resource == Some(Resource::Crystal)));
+        assert!(game
+            .save
+            .cave_cells
+            .iter()
+            .any(|c| c.ground == Ground::CaveFloor));
+        assert!(game
+            .save
+            .cave_cells
+            .iter()
+            .any(|c| c.ground == Ground::CaveWall));
+        assert!(game
+            .save
+            .cave_cells
+            .iter()
+            .any(|c| c.resource == Some(Resource::Crystal)));
+        game.save.in_cave = true;
         assert!(!game.blocked(vec2(32.5 * TILE, 36.5 * TILE)));
         assert!(game.blocked(vec2(5.5 * TILE, 5.5 * TILE)));
     }
@@ -2827,6 +2904,14 @@ mod tests {
         let mut game = Game::new();
         game.save.in_cave = true;
         game.save.player = [32.5 * TILE, 36.5 * TILE];
+        let (px, py) = Game::tile_at(vec2(game.save.player[0], game.save.player[1]));
+        for y in py - 1..=py + 1 {
+            for x in px - 1..=px + 1 {
+                let neighbor = Game::index(x, y).unwrap();
+                game.save.cave_cells[neighbor].resource = None;
+                game.save.cave_cells[neighbor].depleted = false;
+            }
+        }
         let index = Game::index(33, 36).unwrap();
         game.save.cave_cells[index].resource = Some(Resource::Crystal);
         game.save.cave_cells[index].depleted = false;
@@ -2838,6 +2923,21 @@ mod tests {
         let loaded = Game::load(&serde_json::to_vec(&game.save).unwrap()).unwrap();
         assert!(loaded.save.in_cave);
         assert_eq!(loaded.save.crystals, 1);
+    }
+
+
+    #[test]
+    fn cave_torches_are_saved_separately_from_surface_torches() {
+        let mut game = Game::new();
+        game.save.in_cave = true;
+        game.save.wood = 2;
+        game.player_facing = vec2(1.0, 0.0);
+        assert!(game.craft_torch());
+        assert_eq!(game.save.torches.len(), 0);
+        assert_eq!(game.save.cave_torches.len(), 1);
+        let loaded = Game::load(&serde_json::to_vec(&game.save).unwrap()).unwrap();
+        assert_eq!(loaded.save.cave_torches.len(), 1);
+        assert!(loaded.save.torches.is_empty());
     }
 
     #[test]

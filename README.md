@@ -15,7 +15,7 @@ El proyecto no incluye codigo, mapas ni recursos propietarios de otros juegos.
 - Banco de trabajo para equipo avanzado y horno para fundir minerales.
 - Lingotes de cobre y hierro, antorchas, fogatas y tres tipos de muros.
 - Sombras, lobos y golems con comportamientos, resistencia y botines distintos.
-- Renderizado optimizado con ventana de visibilidad, índice de muros y zonas de antorcha precalculadas por fotograma.
+- Renderizado optimizado con ventana de visibilidad, índice compacto de muros, nivel de detalle por distancia y antorchas subterráneas independientes.
 - Mochila conectada a recetas, estaciones y fundicion.
 - Guardado atomico, copia .bak, recuperacion y migracion de partidas.
 - Joystick y botones tactiles movibles por separado; sensibilidad de camara ajustable.
