@@ -111,7 +111,9 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                             None,
                             Color::new(0.40, 0.41, 0.42, 1.0),
                         );
-                        for (ox, oy, oz) in [(0.30, 0.48, 0.32), (0.66, 0.54, 0.58), (0.45, 0.25, 0.72)] {
+                        for (ox, oy, oz) in
+                            [(0.30, 0.48, 0.32), (0.66, 0.54, 0.58), (0.45, 0.25, 0.72)]
+                        {
                             draw_cube(
                                 vec3(x as f32 + ox, oy, z as f32 + oz),
                                 vec3(0.18, 0.16, 0.18),
@@ -127,7 +129,9 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                             None,
                             Color::new(0.39, 0.42, 0.45, 1.0),
                         );
-                        for (ox, oy, oz) in [(0.30, 0.48, 0.32), (0.66, 0.54, 0.58), (0.45, 0.25, 0.72)] {
+                        for (ox, oy, oz) in
+                            [(0.30, 0.48, 0.32), (0.66, 0.54, 0.58), (0.45, 0.25, 0.72)]
+                        {
                             draw_cube(
                                 vec3(x as f32 + ox, oy, z as f32 + oz),
                                 vec3(0.18, 0.16, 0.18),
@@ -170,11 +174,26 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         let x = station[0] as f32;
         let z = station[1] as f32;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
-            draw_cube(vec3(x + 0.5, 0.48, z + 0.5), vec3(0.92, 0.18, 0.82), None, Color::new(0.42, 0.25, 0.13, 1.0));
+            draw_cube(
+                vec3(x + 0.5, 0.48, z + 0.5),
+                vec3(0.92, 0.18, 0.82),
+                None,
+                Color::new(0.42, 0.25, 0.13, 1.0),
+            );
             for (dx, dz) in [(0.12, 0.12), (0.88, 0.12), (0.12, 0.88), (0.88, 0.88)] {
-                draw_cube(vec3(x + dx, 0.22, z + dz), vec3(0.12, 0.48, 0.12), None, Color::new(0.29, 0.18, 0.11, 1.0));
+                draw_cube(
+                    vec3(x + dx, 0.22, z + dz),
+                    vec3(0.12, 0.48, 0.12),
+                    None,
+                    Color::new(0.29, 0.18, 0.11, 1.0),
+                );
             }
-            draw_cube(vec3(x + 0.50, 0.60, z + 0.47), vec3(0.28, 0.08, 0.28), None, Color::new(0.67, 0.60, 0.45, 1.0));
+            draw_cube(
+                vec3(x + 0.50, 0.60, z + 0.47),
+                vec3(0.28, 0.08, 0.28),
+                None,
+                Color::new(0.67, 0.60, 0.45, 1.0),
+            );
         }
     }
 
@@ -183,9 +202,24 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         let x = station[0] as f32;
         let z = station[1] as f32;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
-            draw_cube(vec3(x + 0.5, 0.42, z + 0.5), vec3(0.90, 0.82, 0.90), None, Color::new(0.43, 0.45, 0.45, 1.0));
-            draw_cube(vec3(x + 0.5, 0.35, z + 0.05), vec3(0.42, 0.38, 0.07), None, Color::new(0.08, 0.10, 0.11, 1.0));
-            draw_cube(vec3(x + 0.5, 0.35, z + 0.10), vec3(0.22, 0.17, 0.05), None, Color::new(1.0, 0.37, 0.06, 1.0));
+            draw_cube(
+                vec3(x + 0.5, 0.42, z + 0.5),
+                vec3(0.90, 0.82, 0.90),
+                None,
+                Color::new(0.43, 0.45, 0.45, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.35, z + 0.05),
+                vec3(0.42, 0.38, 0.07),
+                None,
+                Color::new(0.08, 0.10, 0.11, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.35, z + 0.10),
+                vec3(0.22, 0.17, 0.05),
+                None,
+                Color::new(1.0, 0.37, 0.06, 1.0),
+            );
         }
     }
 
@@ -194,9 +228,24 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         let x = torch[0] as f32;
         let z = torch[1] as f32;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
-            draw_cube(vec3(x + 0.5, 0.40, z + 0.5), vec3(0.12, 0.72, 0.12), None, Color::new(0.34, 0.21, 0.12, 1.0));
-            draw_cube(vec3(x + 0.5, 0.88, z + 0.5), vec3(0.20, 0.24, 0.20), None, Color::new(1.0, 0.55, 0.10, 1.0));
-            draw_cube(vec3(x + 0.5, 1.05, z + 0.5), vec3(0.11, 0.18, 0.11), None, Color::new(1.0, 0.85, 0.35, 1.0));
+            draw_cube(
+                vec3(x + 0.5, 0.40, z + 0.5),
+                vec3(0.12, 0.72, 0.12),
+                None,
+                Color::new(0.34, 0.21, 0.12, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.88, z + 0.5),
+                vec3(0.20, 0.24, 0.20),
+                None,
+                Color::new(1.0, 0.55, 0.10, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 1.05, z + 0.5),
+                vec3(0.11, 0.18, 0.11),
+                None,
+                Color::new(1.0, 0.85, 0.35, 1.0),
+            );
         }
     }
 
@@ -231,14 +280,43 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         let z = creature.y / TILE;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
             let (body, eye) = match creature.kind {
-                super::CreatureKind::Shade => (Color::new(0.20, 0.12, 0.24, 1.0), Color::new(1.0, 0.18, 0.12, 1.0)),
-                super::CreatureKind::Wolf => (Color::new(0.42, 0.34, 0.28, 1.0), Color::new(0.95, 0.68, 0.20, 1.0)),
-                super::CreatureKind::Golem => (Color::new(0.38, 0.43, 0.47, 1.0), Color::new(0.35, 0.85, 1.0, 1.0)),
+                super::CreatureKind::Shade => (
+                    Color::new(0.20, 0.12, 0.24, 1.0),
+                    Color::new(1.0, 0.18, 0.12, 1.0),
+                ),
+                super::CreatureKind::Wolf => (
+                    Color::new(0.42, 0.34, 0.28, 1.0),
+                    Color::new(0.95, 0.68, 0.20, 1.0),
+                ),
+                super::CreatureKind::Golem => (
+                    Color::new(0.38, 0.43, 0.47, 1.0),
+                    Color::new(0.35, 0.85, 1.0, 1.0),
+                ),
             };
-            let size = if creature.kind == super::CreatureKind::Golem { 0.78 } else { 0.58 };
+            let size = if creature.kind == super::CreatureKind::Golem {
+                0.78
+            } else {
+                0.58
+            };
             draw_cube(
-                vec3(x, if creature.kind == super::CreatureKind::Golem { 0.62 } else { 0.48 }, z),
-                vec3(size, if creature.kind == super::CreatureKind::Golem { 1.18 } else { 0.86 }, size),
+                vec3(
+                    x,
+                    if creature.kind == super::CreatureKind::Golem {
+                        0.62
+                    } else {
+                        0.48
+                    },
+                    z,
+                ),
+                vec3(
+                    size,
+                    if creature.kind == super::CreatureKind::Golem {
+                        1.18
+                    } else {
+                        0.86
+                    },
+                    size,
+                ),
                 None,
                 body,
             );

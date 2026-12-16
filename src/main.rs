@@ -13,7 +13,9 @@ const SAVE_FILE: &str = "refugio-save.json";
 const SAVE_VERSION: u32 = 2;
 const TOOL_MAX_DURABILITY: u16 = 100;
 
-fn default_camera_sensitivity() -> f32 { 1.0 }
+fn default_camera_sensitivity() -> f32 {
+    1.0
+}
 const PLAYER_RADIUS: f32 = TILE * 0.18;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -51,7 +53,9 @@ enum CreatureKind {
 }
 
 impl Default for CreatureKind {
-    fn default() -> Self { Self::Shade }
+    fn default() -> Self {
+        Self::Shade
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -308,10 +312,18 @@ impl Game {
             return None;
         }
         // Upgrade tool flags from older saves without resetting player progress.
-        if save.axe && save.axe_durability == 0 { save.axe_durability = TOOL_MAX_DURABILITY; }
-        if save.pickaxe && save.pickaxe_durability == 0 { save.pickaxe_durability = TOOL_MAX_DURABILITY; }
-        if save.sword && save.sword_durability == 0 { save.sword_durability = TOOL_MAX_DURABILITY; }
-        if save.armor && save.armor_durability == 0 { save.armor_durability = TOOL_MAX_DURABILITY; }
+        if save.axe && save.axe_durability == 0 {
+            save.axe_durability = TOOL_MAX_DURABILITY;
+        }
+        if save.pickaxe && save.pickaxe_durability == 0 {
+            save.pickaxe_durability = TOOL_MAX_DURABILITY;
+        }
+        if save.sword && save.sword_durability == 0 {
+            save.sword_durability = TOOL_MAX_DURABILITY;
+        }
+        if save.armor && save.armor_durability == 0 {
+            save.armor_durability = TOOL_MAX_DURABILITY;
+        }
         save.creatures.retain(|c| {
             if !c.x.is_finite() || !c.y.is_finite() || c.health == 0 {
                 return false;
@@ -523,7 +535,13 @@ impl Game {
                     self.wear_axe();
                 }
                 if self.save.axe_durability > 0 {
-                    self.notify(format!("Madera +{amount} · hacha {}/{}", self.save.axe_durability, TOOL_MAX_DURABILITY).as_str());
+                    self.notify(
+                        format!(
+                            "Madera +{amount} · hacha {}/{}",
+                            self.save.axe_durability, TOOL_MAX_DURABILITY
+                        )
+                        .as_str(),
+                    );
                 } else {
                     self.notify(format!("Madera +{amount}").as_str());
                 }
@@ -531,7 +549,13 @@ impl Game {
             Some(Resource::Rock) => {
                 let has_pickaxe = self.save.pickaxe_durability > 0;
                 let has_axe = self.save.axe_durability > 0;
-                let amount = if has_pickaxe { 7 } else if has_axe { 4 } else { 3 };
+                let amount = if has_pickaxe {
+                    7
+                } else if has_axe {
+                    4
+                } else {
+                    3
+                };
                 self.save.stone = self.save.stone.saturating_add(amount);
                 if has_pickaxe {
                     self.wear_pickaxe();
@@ -560,7 +584,6 @@ impl Game {
         }
         true
     }
-
 
     fn build(&mut self) -> bool {
         let (x, y) = self.place_position();
@@ -592,7 +615,9 @@ impl Game {
                 self.save.wood -= 1;
             }
         }
-        self.save.walls.push([x as i16, y as i16, self.selected_wall as i16]);
+        self.save
+            .walls
+            .push([x as i16, y as i16, self.selected_wall as i16]);
         self.notify(match self.selected_wall {
             0 => "Muro de madera construido.",
             1 => "Muro de piedra construido.",
@@ -600,7 +625,6 @@ impl Game {
         });
         true
     }
-
 
     fn craft_axe(&mut self) -> bool {
         if self.save.axe && self.save.axe_durability > 0 {
@@ -833,7 +857,6 @@ impl Game {
         true
     }
 
-
     fn eat(&mut self) -> bool {
         if self.save.berries == 0 {
             self.notify("No tienes bayas. Busca un arbusto.");
@@ -862,7 +885,11 @@ impl Game {
         let damage = if has_sword { 3 } else { 1 };
         if self.save.creatures[i].health > damage {
             self.save.creatures[i].health -= damage;
-            self.notify(if has_sword { "Golpe fuerte con espada." } else { "Has golpeado a la criatura." });
+            self.notify(if has_sword {
+                "Golpe fuerte con espada."
+            } else {
+                "Has golpeado a la criatura."
+            });
         } else {
             self.save.creatures.remove(i);
             match kind {
@@ -886,7 +913,6 @@ impl Game {
         }
         true
     }
-
 
     fn update_creatures(&mut self, dt: f32) {
         let player = vec2(self.save.player[0], self.save.player[1]);
@@ -930,7 +956,13 @@ impl Game {
                 if self.save.armor_durability == 0 {
                     self.notify("La armadura se ha roto. Repara el equipo en el banco.");
                 } else {
-                    self.notify(format!("La armadura resistió el golpe · durabilidad {}", self.save.armor_durability).as_str());
+                    self.notify(
+                        format!(
+                            "La armadura resistió el golpe · durabilidad {}",
+                            self.save.armor_durability
+                        )
+                        .as_str(),
+                    );
                 }
             } else {
                 self.save.health = (self.save.health - incoming_damage).max(0.0);
@@ -939,7 +971,6 @@ impl Game {
             self.damage_cooldown = 1.0;
         }
     }
-
 
     fn update(&mut self, dt: f32, movement: Vec2) -> bool {
         if self.save.health <= 0.0 {
@@ -1175,14 +1206,39 @@ fn inventory_action_rects(width: f32, height: f32) -> [Rect; 11] {
     [
         Rect::new(x, row1, button_width, button_height),
         Rect::new(x + button_width + gap, row1, button_width, button_height),
-        Rect::new(x + (button_width + gap) * 2.0, row1, button_width, button_height),
-        Rect::new(x + (button_width + gap) * 3.0, row1, button_width, button_height),
+        Rect::new(
+            x + (button_width + gap) * 2.0,
+            row1,
+            button_width,
+            button_height,
+        ),
+        Rect::new(
+            x + (button_width + gap) * 3.0,
+            row1,
+            button_width,
+            button_height,
+        ),
         Rect::new(x, row2, button_width, button_height),
         Rect::new(x + button_width + gap, row2, button_width, button_height),
-        Rect::new(x + (button_width + gap) * 2.0, row2, button_width, button_height),
-        Rect::new(x + (button_width + gap) * 3.0, row2, button_width, button_height),
+        Rect::new(
+            x + (button_width + gap) * 2.0,
+            row2,
+            button_width,
+            button_height,
+        ),
+        Rect::new(
+            x + (button_width + gap) * 3.0,
+            row2,
+            button_width,
+            button_height,
+        ),
         Rect::new(x, row3, (panel.w - side * 2.0 - gap) / 2.0, button_height),
-        Rect::new(x + (panel.w - side * 2.0 - gap) / 2.0 + gap, row3, (panel.w - side * 2.0 - gap) / 2.0, button_height),
+        Rect::new(
+            x + (panel.w - side * 2.0 - gap) / 2.0 + gap,
+            row3,
+            (panel.w - side * 2.0 - gap) / 2.0,
+            button_height,
+        ),
         Rect::new(panel.x + panel.w - 88.0, panel.y + 9.0, 76.0, 28.0),
     ]
 }
@@ -1296,7 +1352,12 @@ fn draw_scene(game: &Game, camera: Vec2) {
                     } else {
                         Color::new(0.72, 0.76, 0.80, 1.0)
                     };
-                    draw_circle(screen.x + 20.0, screen.y + 24.0, 11.0, Color::new(0.40, 0.42, 0.43, 1.0));
+                    draw_circle(
+                        screen.x + 20.0,
+                        screen.y + 24.0,
+                        11.0,
+                        Color::new(0.40, 0.42, 0.43, 1.0),
+                    );
                     draw_circle(screen.x + 15.0, screen.y + 20.0, 3.4, ore_color);
                     draw_circle(screen.x + 25.0, screen.y + 27.0, 3.4, ore_color);
                 }
@@ -1408,8 +1469,11 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     draw_text(
         format!(
             "M{} P{} B{} Cu{} Fe{}",
-            game.save.wood, game.save.stone, game.save.berries,
-            game.save.copper_ore, game.save.iron_ore
+            game.save.wood,
+            game.save.stone,
+            game.save.berries,
+            game.save.copper_ore,
+            game.save.iron_ore
         ),
         24.0,
         58.0,
@@ -1419,8 +1483,11 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     draw_text(
         format!(
             "VIDA {:03.0}  HAMBRE {:03.0}  H{} P{} E{}",
-            game.save.health, game.save.hunger,
-            game.save.axe_durability, game.save.pickaxe_durability, game.save.sword_durability
+            game.save.health,
+            game.save.hunger,
+            game.save.axe_durability,
+            game.save.pickaxe_durability,
+            game.save.sword_durability
         ),
         24.0,
         77.0,
@@ -1495,7 +1562,11 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     );
     let edit_rect = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
     draw_button(
-        if game.layout_mode { "GUARDAR UI" } else { "MOVER UI" },
+        if game.layout_mode {
+            "GUARDAR UI"
+        } else {
+            "MOVER UI"
+        },
         edit_rect,
         false,
         game.layout_mode,
@@ -1541,58 +1612,121 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     if game.inventory_open {
         let panel = inventory_panel_rect(w, h);
         let buttons = inventory_action_rects(w, h);
-        draw_rectangle(panel.x, panel.y, panel.w, panel.h, Color::new(0.045, 0.075, 0.065, 0.98));
+        draw_rectangle(
+            panel.x,
+            panel.y,
+            panel.w,
+            panel.h,
+            Color::new(0.045, 0.075, 0.065, 0.98),
+        );
         draw_rectangle_lines(
-            panel.x, panel.y, panel.w, panel.h, 2.0,
+            panel.x,
+            panel.y,
+            panel.w,
+            panel.h,
+            2.0,
             Color::new(0.82, 0.72, 0.46, 0.95),
         );
         draw_text(
             "MOCHILA · FABRICACION",
-            panel.x + 14.0, panel.y + 29.0, 19.0,
+            panel.x + 14.0,
+            panel.y + 29.0,
+            19.0,
             Color::new(0.95, 0.82, 0.53, 1.0),
         );
-        draw_button("CERRAR", buttons[10], pressed && inside(buttons[10], pointer), false);
+        draw_button(
+            "CERRAR",
+            buttons[10],
+            pressed && inside(buttons[10], pointer),
+            false,
+        );
         let ink = Color::new(0.92, 0.93, 0.87, 1.0);
         let muted = Color::new(0.74, 0.79, 0.72, 1.0);
         draw_text(
-            format!("Madera {}   Piedra {}   Bayas {}", game.save.wood, game.save.stone, game.save.berries),
-            panel.x + 14.0, panel.y + 57.0, 14.0, ink,
+            format!(
+                "Madera {}   Piedra {}   Bayas {}",
+                game.save.wood, game.save.stone, game.save.berries
+            ),
+            panel.x + 14.0,
+            panel.y + 57.0,
+            14.0,
+            ink,
         );
         draw_text(
-            format!("Cobre {}   Hierro {}   Lingotes Cu {} / Fe {}", game.save.copper_ore, game.save.iron_ore, game.save.copper_ingots, game.save.iron_ingots),
-            panel.x + 14.0, panel.y + 78.0, 14.0, ink,
+            format!(
+                "Cobre {}   Hierro {}   Lingotes Cu {} / Fe {}",
+                game.save.copper_ore,
+                game.save.iron_ore,
+                game.save.copper_ingots,
+                game.save.iron_ingots
+            ),
+            panel.x + 14.0,
+            panel.y + 78.0,
+            14.0,
+            ink,
         );
         draw_text(
-            format!("Vida {:03.0}   Hambre {:03.0}", game.save.health, game.save.hunger),
-            panel.x + 14.0, panel.y + 99.0, 14.0, ink,
+            format!(
+                "Vida {:03.0}   Hambre {:03.0}",
+                game.save.health, game.save.hunger
+            ),
+            panel.x + 14.0,
+            panel.y + 99.0,
+            14.0,
+            ink,
         );
         draw_text(
             format!(
                 "Hacha {}  Pico {}  Espada {}  Armadura {}",
-                game.save.axe_durability, game.save.pickaxe_durability,
-                game.save.sword_durability, game.save.armor_durability
+                game.save.axe_durability,
+                game.save.pickaxe_durability,
+                game.save.sword_durability,
+                game.save.armor_durability
             ),
-            panel.x + 14.0, panel.y + 126.0, 13.0, muted,
+            panel.x + 14.0,
+            panel.y + 126.0,
+            13.0,
+            muted,
         );
         draw_text(
             format!(
                 "Banco {}   Horno {}   Fogatas {}   Antorchas {}",
-                game.save.workbenches.len(), game.save.furnaces.len(),
-                game.save.campfires.len(), game.save.torches.len()
+                game.save.workbenches.len(),
+                game.save.furnaces.len(),
+                game.save.campfires.len(),
+                game.save.torches.len()
             ),
-            panel.x + 14.0, panel.y + 148.0, 13.0, muted,
+            panel.x + 14.0,
+            panel.y + 148.0,
+            13.0,
+            muted,
         );
         let labels = [
-            "HACHA", "PICO", "ESPADA", "ARMADURA",
-            "FOGATA", "BANCO", "HORNO", "ANTORCHA",
-            "FUNDIR COBRE", "FUNDIR HIERRO",
+            "HACHA",
+            "PICO",
+            "ESPADA",
+            "ARMADURA",
+            "FOGATA",
+            "BANCO",
+            "HORNO",
+            "ANTORCHA",
+            "FUNDIR COBRE",
+            "FUNDIR HIERRO",
         ];
         for (index, label) in labels.iter().enumerate() {
-            draw_button(*label, buttons[index], pressed && inside(buttons[index], pointer), index >= 4);
+            draw_button(
+                *label,
+                buttons[index],
+                pressed && inside(buttons[index], pointer),
+                index >= 4,
+            );
         }
         draw_text(
             "Equipo avanzado y fundición requieren estar cerca de su estación.",
-            panel.x + 14.0, panel.y + 170.0, 11.0, muted,
+            panel.x + 14.0,
+            panel.y + 170.0,
+            11.0,
+            muted,
         );
         let _ = ink;
     }
@@ -1897,8 +2031,15 @@ async fn main() {
                     let p = touch.position;
                     let on_ui = inside(joystick_rect, p)
                         || [
-                            action, inventory, food, material, fight, mode,
-                            edit_layout, camera_less, camera_more,
+                            action,
+                            inventory,
+                            food,
+                            material,
+                            fight,
+                            mode,
+                            edit_layout,
+                            camera_less,
+                            camera_more,
                         ]
                         .iter()
                         .any(|r| inside(*r, p));
@@ -2056,10 +2197,26 @@ mod tests {
             .cells
             .iter()
             .any(|cell| cell.ground == Ground::Snow));
-        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Rocky));
-        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Moss));
-        assert!(game.save.cells.iter().any(|cell| cell.resource == Some(Resource::CopperOre)));
-        assert!(game.save.cells.iter().any(|cell| cell.resource == Some(Resource::IronOre)));
+        assert!(game
+            .save
+            .cells
+            .iter()
+            .any(|cell| cell.ground == Ground::Rocky));
+        assert!(game
+            .save
+            .cells
+            .iter()
+            .any(|cell| cell.ground == Ground::Moss));
+        assert!(game
+            .save
+            .cells
+            .iter()
+            .any(|cell| cell.resource == Some(Resource::CopperOre)));
+        assert!(game
+            .save
+            .cells
+            .iter()
+            .any(|cell| cell.resource == Some(Resource::IronOre)));
     }
 
     #[test]
