@@ -90,7 +90,6 @@ fn generate_surface_landmarks(cells: &mut [Cell]) -> (Vec<[i16; 3]>, Vec<[i16; 3
     (cave_entrances, ruin_sites)
 }
 
-
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 enum Resource {
     Tree,
@@ -395,10 +394,7 @@ impl Game {
                 .cave_entrances
                 .iter()
                 .chain(save.ruins.iter())
-                .any(|p| {
-                    Self::index(p[0] as i32, p[1] as i32).is_none()
-                        || !(0..=1).contains(&p[2])
-                })
+                .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none() || !(0..=1).contains(&p[2]))
             || !save.health.is_finite()
             || !(0.0..=100.0).contains(&save.health)
             || !save.hunger.is_finite()
@@ -527,7 +523,12 @@ impl Game {
 
     fn tile_blocked(&self, x: i32, y: i32) -> bool {
         Self::index(x, y)
-            .map(|i| matches!(self.active_cells()[i].ground, Ground::Water | Ground::CaveWall))
+            .map(|i| {
+                matches!(
+                    self.active_cells()[i].ground,
+                    Ground::Water | Ground::CaveWall
+                )
+            })
             .unwrap_or(true)
             || self.wall_at(x, y)
     }
@@ -577,8 +578,16 @@ impl Game {
             })
             .any(|p| p[0] as i32 == x && p[1] as i32 == y)
             || (!self.save.in_cave
-                && (self.save.cave_entrances.iter().any(|p| p[0] as i32 == x && p[1] as i32 == y)
-                    || self.save.ruins.iter().any(|p| p[0] as i32 == x && p[1] as i32 == y)))
+                && (self
+                    .save
+                    .cave_entrances
+                    .iter()
+                    .any(|p| p[0] as i32 == x && p[1] as i32 == y)
+                    || self
+                        .save
+                        .ruins
+                        .iter()
+                        .any(|p| p[0] as i32 == x && p[1] as i32 == y)))
         {
             return false;
         }
@@ -737,8 +746,10 @@ impl Game {
             return false;
         };
         let resource = self.active_cells()[i].resource;
-        if matches!(resource, Some(Resource::CopperOre | Resource::IronOre | Resource::Crystal))
-            && self.save.pickaxe_durability == 0
+        if matches!(
+            resource,
+            Some(Resource::CopperOre | Resource::IronOre | Resource::Crystal)
+        ) && self.save.pickaxe_durability == 0
         {
             self.notify("Necesitas un pico en buen estado para extraer este mineral.");
             return false;
@@ -1245,8 +1256,10 @@ impl Game {
                 + vec2(angle.cos(), angle.sin()) * 320.0;
             let (x, y) = Self::tile_at(spawn);
             if let Some(i) = Self::index(x, y) {
-                if !matches!(self.active_cells()[i].ground, Ground::Water | Ground::CaveWall)
-                    && !self.wall_at(x, y)
+                if !matches!(
+                    self.active_cells()[i].ground,
+                    Ground::Water | Ground::CaveWall
+                ) && !self.wall_at(x, y)
                     && !self.near_campfire(spawn, 150.0)
                 {
                     let roll = hash(self.save.elapsed as u32, 42) % 10;
@@ -1584,8 +1597,18 @@ fn draw_scene(game: &Game, camera: Vec2) {
                     );
                 }
                 Some(Resource::Crystal) => {
-                    draw_circle(screen.x + 20.0, screen.y + 22.0, 8.0, Color::new(0.22, 0.75, 0.92, 1.0));
-                    draw_circle(screen.x + 20.0, screen.y + 14.0, 4.0, Color::new(0.67, 0.96, 1.0, 1.0));
+                    draw_circle(
+                        screen.x + 20.0,
+                        screen.y + 22.0,
+                        8.0,
+                        Color::new(0.22, 0.75, 0.92, 1.0),
+                    );
+                    draw_circle(
+                        screen.x + 20.0,
+                        screen.y + 14.0,
+                        4.0,
+                        Color::new(0.67, 0.96, 1.0, 1.0),
+                    );
                 }
                 Some(Resource::CopperOre) | Some(Resource::IronOre) => {
                     let ore_color = if cell.resource == Some(Resource::CopperOre) {
@@ -1825,24 +1848,29 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     draw_button("CAM +", camera_more, false, false);
     let message_rect = Rect::new(w * 0.5 - 190.0, 140.0, 380.0, 38.0);
     let player_pos = vec2(game.save.player[0], game.save.player[1]);
-    let cave_hint = if game.save.in_cave
-        && player_pos.distance(vec2(32.5 * TILE, 32.5 * TILE)) < TILE * 5.0
-    {
-        Some("USAR: volver a la superficie")
-    } else if game.save.in_cave {
-        Some("CUEVA: explora los tuneles y busca el portal central")
-    } else if game.save.cave_entrances.iter().any(|site| {
-        player_pos.distance(vec2((site[0] as f32 + 0.5) * TILE, (site[1] as f32 + 0.5) * TILE)) < TILE * 2.5
-    }) {
-        Some("USAR: entrar en la cueva")
-    } else if game.save.ruins.iter().any(|site| {
-        site[2] == 0
-            && player_pos.distance(vec2((site[0] as f32 + 0.5) * TILE, (site[1] as f32 + 0.5) * TILE)) < TILE * 2.5
-    }) {
-        Some("USAR: explorar las ruinas y recoger su botin")
-    } else {
-        None
-    };
+    let cave_hint =
+        if game.save.in_cave && player_pos.distance(vec2(32.5 * TILE, 32.5 * TILE)) < TILE * 5.0 {
+            Some("USAR: volver a la superficie")
+        } else if game.save.in_cave {
+            Some("CUEVA: explora los tuneles y busca el portal central")
+        } else if game.save.cave_entrances.iter().any(|site| {
+            player_pos.distance(vec2(
+                (site[0] as f32 + 0.5) * TILE,
+                (site[1] as f32 + 0.5) * TILE,
+            )) < TILE * 2.5
+        }) {
+            Some("USAR: entrar en la cueva")
+        } else if game.save.ruins.iter().any(|site| {
+            site[2] == 0
+                && player_pos.distance(vec2(
+                    (site[0] as f32 + 0.5) * TILE,
+                    (site[1] as f32 + 0.5) * TILE,
+                )) < TILE * 2.5
+        }) {
+            Some("USAR: explorar las ruinas y recoger su botin")
+        } else {
+            None
+        };
     if let Some(hint) = cave_hint {
         draw_text(hint, 16.0, 118.0, 13.0, Color::new(0.88, 0.94, 0.90, 1.0));
     }
@@ -2844,7 +2872,6 @@ mod tests {
         assert_eq!(game.save.stone, 2);
     }
 
-
     #[test]
     fn cave_network_has_walkable_tunnels_walls_and_crystals() {
         let mut game = Game::new();
@@ -2925,13 +2952,15 @@ mod tests {
         assert_eq!(loaded.save.crystals, 1);
     }
 
-
     #[test]
     fn cave_torches_are_saved_separately_from_surface_torches() {
         let mut game = Game::new();
         game.save.in_cave = true;
         game.save.wood = 2;
         game.player_facing = vec2(1.0, 0.0);
+        let torch_site = Game::index(33, 32).unwrap();
+        game.save.cave_cells[torch_site].resource = None;
+        game.save.cave_cells[torch_site].depleted = false;
         assert!(game.craft_torch());
         assert_eq!(game.save.torches.len(), 0);
         assert_eq!(game.save.cave_torches.len(), 1);

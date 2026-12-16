@@ -92,7 +92,12 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 Ground::CaveWall => Color::new(0.09, 0.11, 0.14, 1.0),
             };
             if cell.ground == Ground::CaveWall {
-                draw_cube(vec3(x as f32 + 0.5, 0.55, z as f32 + 0.5), vec3(1.0, 1.1, 1.0), None, ground_color);
+                draw_cube(
+                    vec3(x as f32 + 0.5, 0.55, z as f32 + 0.5),
+                    vec3(1.0, 1.1, 1.0),
+                    None,
+                    ground_color,
+                );
             } else {
                 draw_cube(center, vec3(1.0, 0.24, 1.0), None, ground_color);
             }
@@ -236,7 +241,6 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         }
     }
 
-
     if !save.in_cave {
         for site in &save.cave_entrances {
             let x = site[0] as f32;
@@ -268,7 +272,12 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
             let x = site[0] as f32;
             let z = site[1] as f32;
             if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
-                for (dx, dz, height) in [(-0.34, -0.34, 0.88), (0.34, -0.34, 0.68), (-0.34, 0.34, 0.72), (0.34, 0.34, 0.98)] {
+                for (dx, dz, height) in [
+                    (-0.34, -0.34, 0.88),
+                    (0.34, -0.34, 0.68),
+                    (-0.34, 0.34, 0.72),
+                    (0.34, 0.34, 0.98),
+                ] {
                     draw_cube(
                         vec3(x + 0.5 + dx, height * 0.5, z + 0.5 + dz),
                         vec3(0.30, height, 0.30),
@@ -509,9 +518,21 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
 
     set_default_camera();
     if save.in_cave {
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.008, 0.014, 0.025, 0.48));
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.008, 0.014, 0.025, 0.48),
+        );
     } else if night {
         // Tinte nocturno; la interfaz se dibuja después y queda legible.
-        draw_rectangle(0.0, 0.0, screen_width(), screen_height(), Color::new(0.025, 0.045, 0.13, 0.34));
+        draw_rectangle(
+            0.0,
+            0.0,
+            screen_width(),
+            screen_height(),
+            Color::new(0.025, 0.045, 0.13, 0.34),
+        );
     }
 }
