@@ -394,7 +394,9 @@ impl Game {
                 .cave_entrances
                 .iter()
                 .chain(save.ruins.iter())
-                .any(|p| Self::index(p[0] as i32, p[1] as i32).is_none() || !(0..=1).contains(&p[2]))
+                .any(|p| {
+                    Self::index(p[0] as i32, p[1] as i32).is_none() || !(0..=1).contains(&p[2])
+                })
             || !save.health.is_finite()
             || !(0.0..=100.0).contains(&save.health)
             || !save.hunger.is_finite()
