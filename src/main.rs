@@ -1481,15 +1481,21 @@ fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect)
     );
     let edit_rect = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
     draw_button(
-        if game.layout_mode {
-            "GUARDAR UI"
-        } else {
-            "MOVER UI"
-        },
+        if game.layout_mode { "GUARDAR UI" } else { "MOVER UI" },
         edit_rect,
         false,
         game.layout_mode,
     );
+    let (camera_less, camera_more) = camera_sensitivity_rects(w);
+    draw_text(
+        format!("CAMARA {:.1}x", game.save.camera_sensitivity),
+        camera_less.x,
+        84.0,
+        12.0,
+        Color::new(0.94, 0.86, 0.66, 1.0),
+    );
+    draw_button("CAM -", camera_less, false, false);
+    draw_button("CAM +", camera_more, false, false);
     let message_rect = Rect::new(w * 0.5 - 190.0, 140.0, 380.0, 38.0);
     if game.message_timer > 0.0 {
         draw_rectangle(
@@ -1770,8 +1776,20 @@ async fn main() {
             button_size,
         );
         let edit_layout = Rect::new(w - 132.0, 92.0, 116.0, 42.0);
+        let (camera_less, camera_more) = camera_sensitivity_rects(w);
+        let hit_camera_less = taps.iter().any(|point| inside(camera_less, *point));
+        let hit_camera_more = taps.iter().any(|point| inside(camera_more, *point));
         let hit_edit_layout = taps.iter().any(|point| inside(edit_layout, *point));
         let was_dead = game.save.health <= 0.0;
+        if !was_dead && (hit_camera_less || hit_camera_more) {
+            let delta = if hit_camera_more { 0.1 } else { -0.1 };
+            game.save.camera_sensitivity = (game.save.camera_sensitivity + delta).clamp(0.25, 2.0);
+            match persist_game(&game, &save_path) {
+                Ok(()) => game.save_error.clear(),
+                Err(error) => game.save_error = error,
+            }
+            game.notify("Sensibilidad de cámara guardada.");
+        }
         if !was_dead && (hit_edit_layout || is_key_pressed(KeyCode::L)) {
             let was_editing = game.layout_mode;
             game.layout_mode = !game.layout_mode;
@@ -1853,7 +1871,7 @@ async fn main() {
                 .distance(active_touches[1].position);
             if game.last_pinch_distance > 0.0 {
                 game.camera_zoom = (game.camera_zoom
-                    - (distance - game.last_pinch_distance) * 0.025)
+                    - (distance - game.last_pinch_distance) * 0.025 * game.save.camera_sensitivity)
                     .clamp(5.0, 16.0);
             }
             game.last_pinch_distance = distance;
@@ -1864,15 +1882,20 @@ async fn main() {
                 if touch.phase == TouchPhase::Started {
                     let p = touch.position;
                     let on_ui = inside(joystick_rect, p)
-                        || [action, inventory, food, material, fight, mode, edit_layout]
-                            .iter()
-                            .any(|r| inside(*r, p));
+                        || [
+                            action, inventory, food, material, fight, mode,
+                            edit_layout, camera_less, camera_more,
+                        ]
+                        .iter()
+                        .any(|r| inside(*r, p));
                     game.camera_dragging = !on_ui && !game.layout_mode && !game.inventory_open;
                     game.last_pointer = p;
                 } else if game.camera_dragging && touch.phase != TouchPhase::Ended {
                     let delta = touch.position - game.last_pointer;
-                    game.camera_yaw -= delta.x * 0.008;
-                    game.camera_pitch = (game.camera_pitch + delta.y * 0.004).clamp(0.18, 0.95);
+                    game.camera_yaw -= delta.x * 0.008 * game.save.camera_sensitivity;
+                    game.camera_pitch = (game.camera_pitch
+                        + delta.y * 0.004 * game.save.camera_sensitivity)
+                        .clamp(0.18, 0.95);
                     game.last_pointer = touch.position;
                 }
                 if touch.phase == TouchPhase::Ended {
