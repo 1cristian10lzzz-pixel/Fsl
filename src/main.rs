@@ -2056,6 +2056,10 @@ mod tests {
             .cells
             .iter()
             .any(|cell| cell.ground == Ground::Snow));
+        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Rocky));
+        assert!(game.save.cells.iter().any(|cell| cell.ground == Ground::Moss));
+        assert!(game.save.cells.iter().any(|cell| cell.resource == Some(Resource::CopperOre)));
+        assert!(game.save.cells.iter().any(|cell| cell.resource == Some(Resource::IronOre)));
     }
 
     #[test]
@@ -2099,8 +2103,10 @@ mod tests {
         let mut game = Game::new();
         game.save.wood = 8;
         game.save.stone = 8;
+        game.save.workbenches.push([33, 32]);
         assert!(game.craft_axe());
         assert!(game.save.axe);
+        assert_eq!(game.save.axe_durability, TOOL_MAX_DURABILITY);
         assert_eq!(game.save.wood, 3);
         assert_eq!(game.save.stone, 5);
         assert!(game.craft_sword());
@@ -2125,6 +2131,7 @@ mod tests {
         let mut game = Game::new();
         game.save.wood = 8;
         game.save.stone = 6;
+        game.save.workbenches.push([33, 32]);
         assert!(game.craft_armor());
         assert!(game.save.armor);
         assert_eq!(game.save.wood, 0);
@@ -2175,6 +2182,7 @@ mod tests {
             x: game.save.player[0] + 20.0,
             y: game.save.player[1],
             health: 2,
+            kind: CreatureKind::Shade,
         });
         assert!(game.try_attack());
         let health_after_first_hit = game.save.creatures[0].health;
@@ -2274,6 +2282,18 @@ mod tests {
         let object = value.as_object_mut().unwrap();
         object.remove("format_version");
         object.remove("controls");
+        object.remove("axe_durability");
+        object.remove("pickaxe_durability");
+        object.remove("sword_durability");
+        object.remove("armor_durability");
+        object.remove("camera_sensitivity");
+        object.remove("copper_ore");
+        object.remove("iron_ore");
+        object.remove("copper_ingots");
+        object.remove("iron_ingots");
+        object.remove("workbenches");
+        object.remove("furnaces");
+        object.remove("torches");
         object.remove("axe");
         object.remove("sword");
         object.remove("pickaxe");
@@ -2288,5 +2308,116 @@ mod tests {
         assert!(!loaded.save.pickaxe);
         assert!(!loaded.save.armor);
         assert_eq!(loaded.save.format_version, SAVE_VERSION);
+        assert_eq!(loaded.save.camera_sensitivity, default_camera_sensitivity());
+        assert!(loaded.save.workbenches.is_empty());
+        assert!(loaded.save.furnaces.is_empty());
+        assert!(loaded.save.torches.is_empty());
+    }
+
+    #[test]
+    fn mining_ore_requires_a_working_pickaxe_and_uses_durability() {
+        let mut game = Game::new();
+        let index = Game::index(33, 32).unwrap();
+        game.save.cells[index].resource = Some(Resource::CopperOre);
+        game.save.cells[index].depleted = false;
+
+        assert!(!game.gather());
+        assert!(!game.save.cells[index].depleted);
+        assert_eq!(game.save.copper_ore, 0);
+
+        game.save.pickaxe = true;
+        game.save.pickaxe_durability = 2;
+        assert!(game.gather());
+        assert!(game.save.cells[index].depleted);
+        assert_eq!(game.save.copper_ore, 2);
+        assert_eq!(game.save.stone, 1);
+        assert_eq!(game.save.pickaxe_durability, 1);
+    }
+
+    #[test]
+    fn broken_axe_can_be_repaired_from_the_inventory() {
+        let mut game = Game::new();
+        let index = Game::index(33, 32).unwrap();
+        game.save.cells[index].resource = Some(Resource::Tree);
+        game.save.cells[index].depleted = false;
+        game.save.axe = true;
+        game.save.axe_durability = 1;
+
+        assert!(game.gather());
+        assert_eq!(game.save.wood, 7);
+        assert_eq!(game.save.axe_durability, 0);
+        game.save.stone = 1;
+        assert!(game.craft_axe());
+        assert_eq!(game.save.wood, 5);
+        assert_eq!(game.save.stone, 0);
+        assert_eq!(game.save.axe_durability, TOOL_MAX_DURABILITY);
+    }
+
+    #[test]
+    fn workbench_and_furnace_unlock_real_smelted_materials() {
+        let mut game = Game::new();
+        game.save.wood = 30;
+        game.save.stone = 30;
+        game.player_facing = vec2(1.0, 0.0);
+        assert!(game.craft_workbench());
+        assert!(game.near_workbench());
+        game.player_facing = vec2(0.0, 1.0);
+        assert!(game.craft_furnace());
+        assert!(game.near_furnace());
+
+        game.save.copper_ore = 3;
+        assert!(game.smelt_copper());
+        assert_eq!(game.save.copper_ore, 0);
+        assert_eq!(game.save.copper_ingots, 1);
+    }
+
+    #[test]
+    fn smelting_is_blocked_when_player_is_away_from_a_furnace() {
+        let mut game = Game::new();
+        game.save.copper_ore = 3;
+        game.save.wood = 2;
+        assert!(!game.smelt_copper());
+        assert_eq!(game.save.copper_ore, 3);
+        assert_eq!(game.save.copper_ingots, 0);
+    }
+
+    #[test]
+    fn reinforced_wall_consumes_iron_ingots_and_blocks_movement() {
+        let mut game = Game::new();
+        game.player_facing = vec2(1.0, 0.0);
+        game.selected_wall = 2;
+        game.save.iron_ingots = 2;
+        game.save.wood = 1;
+        assert!(game.build());
+        assert_eq!(game.save.iron_ingots, 0);
+        assert_eq!(game.save.wood, 0);
+        assert!(game.wall_at(33, 32));
+        assert!(game.blocked(vec2(33.5 * TILE, 32.5 * TILE)));
+    }
+
+    #[test]
+    fn creature_species_drop_distinct_materials_when_defeated() {
+        let mut game = Game::new();
+        game.save.creatures.push(Creature {
+            x: game.save.player[0] + 20.0,
+            y: game.save.player[1],
+            health: 1,
+            kind: CreatureKind::Golem,
+        });
+        assert!(game.attack());
+        assert_eq!(game.save.iron_ore, 1);
+        assert_eq!(game.save.stone, 2);
+    }
+
+    #[test]
+    fn camera_sensitivity_is_saved_and_validated() {
+        let mut game = Game::new();
+        game.save.camera_sensitivity = 1.7;
+        let loaded = Game::load(&serde_json::to_vec(&game.save).unwrap()).unwrap();
+        assert_eq!(loaded.save.camera_sensitivity, 1.7);
+
+        let mut value = serde_json::to_value(Game::new().save).unwrap();
+        value["camera_sensitivity"] = serde_json::json!(8.0);
+        assert!(Game::load(&serde_json::to_vec(&value).unwrap()).is_none());
     }
 }
