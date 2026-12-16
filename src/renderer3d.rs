@@ -269,7 +269,7 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         None,
         Color::new(0.22, 0.43, 0.34, 1.0),
     );
-    if save.armor {
+    if save.armor && save.armor_durability > 0 {
         draw_cube(
             vec3(player_x, 0.58, player_z - 0.03),
             vec3(0.54, 0.42, 0.54),
