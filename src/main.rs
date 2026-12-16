@@ -1952,32 +1952,46 @@ async fn main() {
             if is_key_pressed(KeyCode::Escape) {
                 game.inventory_open = false;
             } else {
-                let panel_y = h * 0.5 - 175.0;
-                let axe_button = Rect::new(w * 0.5 - 176.0, panel_y + 248.0, 108.0, 36.0);
-                let pickaxe_button = Rect::new(w * 0.5 - 54.0, panel_y + 248.0, 108.0, 36.0);
-                let sword_button = Rect::new(w * 0.5 + 68.0, panel_y + 248.0, 108.0, 36.0);
-                let campfire_button = Rect::new(w * 0.5 - 176.0, panel_y + 288.0, 170.0, 36.0);
-                let armor_button = Rect::new(w * 0.5 + 6.0, panel_y + 288.0, 170.0, 36.0);
-                let mut crafted = false;
-                if taps.iter().any(|point| inside(axe_button, *point)) {
-                    crafted |= game.craft_axe();
-                }
-                if taps.iter().any(|point| inside(pickaxe_button, *point)) {
-                    crafted |= game.craft_pickaxe();
-                }
-                if taps.iter().any(|point| inside(sword_button, *point)) {
-                    crafted |= game.craft_sword();
-                }
-                if taps.iter().any(|point| inside(campfire_button, *point)) {
-                    crafted |= game.craft_campfire();
-                }
-                if taps.iter().any(|point| inside(armor_button, *point)) {
-                    crafted |= game.craft_armor();
-                }
-                if crafted {
-                    match persist_game(&game, &save_path) {
-                        Ok(()) => game.save_error.clear(),
-                        Err(error) => game.save_error = error,
+                let buttons = inventory_action_rects(w, h);
+                if taps.iter().any(|point| inside(buttons[10], *point)) {
+                    game.inventory_open = false;
+                } else {
+                    let mut crafted = false;
+                    if taps.iter().any(|point| inside(buttons[0], *point)) {
+                        crafted |= game.craft_axe();
+                    }
+                    if taps.iter().any(|point| inside(buttons[1], *point)) {
+                        crafted |= game.craft_pickaxe();
+                    }
+                    if taps.iter().any(|point| inside(buttons[2], *point)) {
+                        crafted |= game.craft_sword();
+                    }
+                    if taps.iter().any(|point| inside(buttons[3], *point)) {
+                        crafted |= game.craft_armor();
+                    }
+                    if taps.iter().any(|point| inside(buttons[4], *point)) {
+                        crafted |= game.craft_campfire();
+                    }
+                    if taps.iter().any(|point| inside(buttons[5], *point)) {
+                        crafted |= game.craft_workbench();
+                    }
+                    if taps.iter().any(|point| inside(buttons[6], *point)) {
+                        crafted |= game.craft_furnace();
+                    }
+                    if taps.iter().any(|point| inside(buttons[7], *point)) {
+                        crafted |= game.craft_torch();
+                    }
+                    if taps.iter().any(|point| inside(buttons[8], *point)) {
+                        crafted |= game.smelt_copper();
+                    }
+                    if taps.iter().any(|point| inside(buttons[9], *point)) {
+                        crafted |= game.smelt_iron();
+                    }
+                    if crafted {
+                        match persist_game(&game, &save_path) {
+                            Ok(()) => game.save_error.clear(),
+                            Err(error) => game.save_error = error,
+                        }
                     }
                 }
             }
