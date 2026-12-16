@@ -406,6 +406,9 @@ impl Game {
                 .save
                 .campfires
                 .iter()
+                .chain(self.save.workbenches.iter())
+                .chain(self.save.furnaces.iter())
+                .chain(self.save.torches.iter())
                 .any(|p| p[0] as i32 == x && p[1] as i32 == y)
         {
             return false;
@@ -425,6 +428,59 @@ impl Game {
     fn notify(&mut self, text: &str) {
         self.message = text.into();
         self.message_timer = 2.4;
+    }
+
+    fn wear_axe(&mut self) {
+        if self.save.axe_durability > 0 {
+            self.save.axe_durability -= 1;
+            if self.save.axe_durability == 0 {
+                self.notify("El hacha se ha roto. Puedes repararla en la mochila.");
+            }
+        }
+    }
+
+    fn wear_pickaxe(&mut self) {
+        if self.save.pickaxe_durability > 0 {
+            self.save.pickaxe_durability -= 1;
+            if self.save.pickaxe_durability == 0 {
+                self.notify("El pico se ha roto. Puedes repararlo en la mochila.");
+            }
+        }
+    }
+
+    fn wear_sword(&mut self) {
+        if self.save.sword_durability > 0 {
+            self.save.sword_durability -= 1;
+            if self.save.sword_durability == 0 {
+                self.notify("La espada se ha roto. Puedes repararla en la mochila.");
+            }
+        }
+    }
+
+    fn place_position(&self) -> (i32, i32) {
+        let player = vec2(self.save.player[0], self.save.player[1]);
+        let (px, py) = Self::tile_at(player);
+        (
+            px + self.player_facing.x.round() as i32,
+            py + self.player_facing.y.round() as i32,
+        )
+    }
+
+    fn near_station(&self, stations: &[[i16; 2]], pos: Vec2, radius: f32) -> bool {
+        stations.iter().any(|p| {
+            let center = vec2((p[0] as f32 + 0.5) * TILE, (p[1] as f32 + 0.5) * TILE);
+            pos.distance(center) <= radius
+        })
+    }
+
+    fn near_workbench(&self) -> bool {
+        let player = vec2(self.save.player[0], self.save.player[1]);
+        self.near_station(&self.save.workbenches, player, 120.0)
+    }
+
+    fn near_furnace(&self) -> bool {
+        let player = vec2(self.save.player[0], self.save.player[1]);
+        self.near_station(&self.save.furnaces, player, 120.0)
     }
 
     fn gather(&mut self) -> bool {
@@ -449,81 +505,118 @@ impl Game {
             self.notify("No hay recursos cerca.");
             return false;
         };
-        let cell = &mut self.save.cells[i];
-        cell.depleted = true;
-        match cell.resource {
+        let resource = self.save.cells[i].resource;
+        if matches!(resource, Some(Resource::CopperOre | Resource::IronOre))
+            && self.save.pickaxe_durability == 0
+        {
+            self.notify("Necesitas un pico en buen estado para extraer este mineral.");
+            return false;
+        }
+
+        self.save.cells[i].depleted = true;
+        match resource {
             Some(Resource::Tree) => {
-                let amount = if self.save.axe { 7 } else { 4 };
-                self.save.wood += amount;
-                self.notify(if self.save.axe {
-                    "Madera +7 (hacha)"
+                let has_axe = self.save.axe_durability > 0;
+                let amount = if has_axe { 7 } else { 4 };
+                self.save.wood = self.save.wood.saturating_add(amount);
+                if has_axe {
+                    self.wear_axe();
+                }
+                if self.save.axe_durability > 0 {
+                    self.notify(format!("Madera +{amount} · hacha {}/{}", self.save.axe_durability, TOOL_MAX_DURABILITY).as_str());
                 } else {
-                    "Madera +4"
-                });
+                    self.notify(format!("Madera +{amount}").as_str());
+                }
             }
             Some(Resource::Rock) => {
-                let amount = if self.save.pickaxe {
-                    7
-                } else if self.save.axe {
-                    4
-                } else {
-                    3
-                };
-                self.save.stone += amount;
-                self.notify(if self.save.pickaxe {
-                    "Piedra +7 (pico)"
-                } else if self.save.axe {
-                    "Piedra +4 (hacha)"
-                } else {
-                    "Piedra +3"
-                });
+                let has_pickaxe = self.save.pickaxe_durability > 0;
+                let has_axe = self.save.axe_durability > 0;
+                let amount = if has_pickaxe { 7 } else if has_axe { 4 } else { 3 };
+                self.save.stone = self.save.stone.saturating_add(amount);
+                if has_pickaxe {
+                    self.wear_pickaxe();
+                } else if has_axe {
+                    self.wear_axe();
+                }
+                self.notify(format!("Piedra +{amount}").as_str());
             }
             Some(Resource::BerryBush) => {
-                self.save.berries += 3;
+                self.save.berries = self.save.berries.saturating_add(3);
                 self.notify("Bayas +3");
+            }
+            Some(Resource::CopperOre) => {
+                self.save.copper_ore = self.save.copper_ore.saturating_add(2);
+                self.save.stone = self.save.stone.saturating_add(1);
+                self.wear_pickaxe();
+                self.notify("Mineral de cobre +2 · piedra +1");
+            }
+            Some(Resource::IronOre) => {
+                self.save.iron_ore = self.save.iron_ore.saturating_add(1);
+                self.save.stone = self.save.stone.saturating_add(2);
+                self.wear_pickaxe();
+                self.notify("Mineral de hierro +1 · piedra +2");
             }
             None => return false,
         }
         true
     }
 
+
     fn build(&mut self) -> bool {
-        let player = vec2(self.save.player[0], self.save.player[1]);
-        let (px, py) = Self::tile_at(player);
-        let x = px + self.player_facing.x.round() as i32;
-        let y = py + self.player_facing.y.round() as i32;
+        let (x, y) = self.place_position();
         if !self.can_place_at(x, y) {
-            self.notify("No puedes colocar el muro delante de ti.");
+            self.notify("No puedes colocar el bloque en ese lugar.");
             return false;
         }
-        if self.selected_wall == 0 {
-            if self.save.wood < 3 {
-                self.notify("Muro de madera: necesitas 3 de madera.");
-                return false;
+        match self.selected_wall {
+            0 => {
+                if self.save.wood < 3 {
+                    self.notify("Muro de madera: necesitas 3 de madera.");
+                    return false;
+                }
+                self.save.wood -= 3;
             }
-            self.save.wood -= 3;
-        } else {
-            if self.save.stone < 2 {
-                self.notify("Muro de piedra: necesitas 2 de piedra.");
-                return false;
+            1 => {
+                if self.save.stone < 2 {
+                    self.notify("Muro de piedra: necesitas 2 de piedra.");
+                    return false;
+                }
+                self.save.stone -= 2;
             }
-            self.save.stone -= 2;
+            _ => {
+                if self.save.iron_ingots < 2 || self.save.wood < 1 {
+                    self.notify("Muro reforzado: necesitas 2 lingotes de hierro y 1 madera.");
+                    return false;
+                }
+                self.save.iron_ingots -= 2;
+                self.save.wood -= 1;
+            }
         }
-        self.save
-            .walls
-            .push([x as i16, y as i16, self.selected_wall as i16]);
-        self.notify(if self.selected_wall == 0 {
-            "Muro de madera construido."
-        } else {
-            "Muro de piedra construido."
+        self.save.walls.push([x as i16, y as i16, self.selected_wall as i16]);
+        self.notify(match self.selected_wall {
+            0 => "Muro de madera construido.",
+            1 => "Muro de piedra construido.",
+            _ => "Muro reforzado construido.",
         });
         true
     }
 
+
     fn craft_axe(&mut self) -> bool {
-        if self.save.axe {
-            self.notify("Ya tienes un hacha.");
+        if self.save.axe && self.save.axe_durability > 0 {
+            self.notify("El hacha ya está fabricada y en buen estado.");
             return false;
+        }
+        if self.save.axe {
+            if self.save.wood < 2 || self.save.stone < 1 {
+                self.notify("Reparar hacha: necesitas 2 madera y 1 piedra.");
+                return false;
+            }
+            self.save.wood -= 2;
+            self.save.stone -= 1;
+            self.save.axe_durability = TOOL_MAX_DURABILITY;
+            self.notify("Hacha reparada al 100%.");
+            return true;
         }
         if self.save.wood < 5 || self.save.stone < 3 {
             self.notify("Hacha: necesitas 5 madera y 3 piedra.");
@@ -532,14 +625,26 @@ impl Game {
         self.save.wood -= 5;
         self.save.stone -= 3;
         self.save.axe = true;
-        self.notify("Hacha fabricada: ahora recoges mas madera y piedra.");
+        self.save.axe_durability = TOOL_MAX_DURABILITY;
+        self.notify("Hacha fabricada: aumenta la madera que recoges.");
         true
     }
 
     fn craft_pickaxe(&mut self) -> bool {
-        if self.save.pickaxe {
-            self.notify("Ya tienes un pico.");
+        if self.save.pickaxe && self.save.pickaxe_durability > 0 {
+            self.notify("El pico ya está fabricado y en buen estado.");
             return false;
+        }
+        if self.save.pickaxe {
+            if self.save.wood < 1 || self.save.stone < 2 {
+                self.notify("Reparar pico: necesitas 1 madera y 2 piedra.");
+                return false;
+            }
+            self.save.wood -= 1;
+            self.save.stone -= 2;
+            self.save.pickaxe_durability = TOOL_MAX_DURABILITY;
+            self.notify("Pico reparado al 100%.");
+            return true;
         }
         if self.save.wood < 4 || self.save.stone < 4 {
             self.notify("Pico: necesitas 4 madera y 4 piedra.");
@@ -548,57 +653,30 @@ impl Game {
         self.save.wood -= 4;
         self.save.stone -= 4;
         self.save.pickaxe = true;
-        self.notify("Pico fabricado: ahora extraes mas piedra.");
-        true
-    }
-
-    fn craft_campfire(&mut self) -> bool {
-        if self.save.wood < 5 || self.save.stone < 2 {
-            self.notify("Fogata: necesitas 5 madera y 2 piedra.");
-            return false;
-        }
-        let player = vec2(self.save.player[0], self.save.player[1]);
-        let (px, py) = Self::tile_at(player);
-        let x = px + self.player_facing.x.round() as i32;
-        let y = py + self.player_facing.y.round() as i32;
-        if !self.can_place_at(x, y) {
-            self.notify("No puedes colocar la fogata delante de ti.");
-            return false;
-        }
-        self.save.wood -= 5;
-        self.save.stone -= 2;
-        self.save.campfires.push([x as i16, y as i16]);
-        self.notify("Fogata encendida: mantiene alejadas a las criaturas.");
-        true
-    }
-
-    fn near_campfire(&self, pos: Vec2, radius: f32) -> bool {
-        self.save.campfires.iter().any(|p| {
-            let center = vec2((p[0] as f32 + 0.5) * TILE, (p[1] as f32 + 0.5) * TILE);
-            pos.distance(center) <= radius
-        })
-    }
-
-    fn craft_armor(&mut self) -> bool {
-        if self.save.armor {
-            self.notify("Ya llevas armadura.");
-            return false;
-        }
-        if self.save.wood < 8 || self.save.stone < 6 {
-            self.notify("Armadura: necesitas 8 madera y 6 piedra.");
-            return false;
-        }
-        self.save.wood -= 8;
-        self.save.stone -= 6;
-        self.save.armor = true;
-        self.notify("Armadura fabricada: reduce el daño recibido.");
+        self.save.pickaxe_durability = TOOL_MAX_DURABILITY;
+        self.notify("Pico fabricado: extrae roca y minerales.");
         true
     }
 
     fn craft_sword(&mut self) -> bool {
-        if self.save.sword {
-            self.notify("Ya tienes una espada.");
+        if !self.near_workbench() {
+            self.notify("Necesitas estar junto a un banco de trabajo.");
             return false;
+        }
+        if self.save.sword && self.save.sword_durability > 0 {
+            self.notify("La espada ya está fabricada y en buen estado.");
+            return false;
+        }
+        if self.save.sword {
+            if self.save.wood < 2 || self.save.stone < 3 {
+                self.notify("Reparar espada: necesitas 2 madera y 3 piedra.");
+                return false;
+            }
+            self.save.wood -= 2;
+            self.save.stone -= 3;
+            self.save.sword_durability = TOOL_MAX_DURABILITY;
+            self.notify("Espada reparada al 100%.");
+            return true;
         }
         if self.save.wood < 3 || self.save.stone < 5 {
             self.notify("Espada: necesitas 3 madera y 5 piedra.");
@@ -607,9 +685,154 @@ impl Game {
         self.save.wood -= 3;
         self.save.stone -= 5;
         self.save.sword = true;
-        self.notify("Espada fabricada: haces mas daño a las criaturas.");
+        self.save.sword_durability = TOOL_MAX_DURABILITY;
+        self.notify("Espada fabricada: inflige más daño.");
         true
     }
+
+    fn craft_campfire(&mut self) -> bool {
+        if self.save.wood < 5 || self.save.stone < 2 {
+            self.notify("Fogata: necesitas 5 madera y 2 piedra.");
+            return false;
+        }
+        let (x, y) = self.place_position();
+        if !self.can_place_at(x, y) {
+            self.notify("No puedes colocar la fogata delante de ti.");
+            return false;
+        }
+        self.save.wood -= 5;
+        self.save.stone -= 2;
+        self.save.campfires.push([x as i16, y as i16]);
+        self.notify("Fogata colocada: mantiene alejadas a las criaturas.");
+        true
+    }
+
+    fn craft_armor(&mut self) -> bool {
+        if !self.near_workbench() {
+            self.notify("Necesitas estar junto a un banco de trabajo.");
+            return false;
+        }
+        if self.save.armor && self.save.armor_durability > 0 {
+            self.notify("La armadura está en buen estado.");
+            return false;
+        }
+        if self.save.armor {
+            if self.save.wood < 4 || self.save.stone < 2 {
+                self.notify("Reparar armadura: necesitas 4 madera y 2 piedra.");
+                return false;
+            }
+            self.save.wood -= 4;
+            self.save.stone -= 2;
+            self.save.armor_durability = TOOL_MAX_DURABILITY;
+            self.notify("Armadura reparada al 100%.");
+            return true;
+        }
+        if self.save.wood < 8 || self.save.stone < 6 {
+            self.notify("Armadura: necesitas 8 madera y 6 piedra.");
+            return false;
+        }
+        self.save.wood -= 8;
+        self.save.stone -= 6;
+        self.save.armor = true;
+        self.save.armor_durability = TOOL_MAX_DURABILITY;
+        self.notify("Armadura fabricada: reduce el daño recibido.");
+        true
+    }
+
+    fn craft_workbench(&mut self) -> bool {
+        if !self.save.workbenches.is_empty() {
+            self.notify("Ya tienes un banco de trabajo.");
+            return false;
+        }
+        if self.save.wood < 8 || self.save.stone < 4 {
+            self.notify("Banco: necesitas 8 madera y 4 piedra.");
+            return false;
+        }
+        let (x, y) = self.place_position();
+        if !self.can_place_at(x, y) {
+            self.notify("No hay espacio para el banco delante de ti.");
+            return false;
+        }
+        self.save.wood -= 8;
+        self.save.stone -= 4;
+        self.save.workbenches.push([x as i16, y as i16]);
+        self.notify("Banco de trabajo colocado. Acércate para fabricar equipo.");
+        true
+    }
+
+    fn craft_furnace(&mut self) -> bool {
+        if !self.near_workbench() {
+            self.notify("Primero necesitas un banco de trabajo cerca.");
+            return false;
+        }
+        if !self.save.furnaces.is_empty() {
+            self.notify("Ya tienes un horno.");
+            return false;
+        }
+        if self.save.wood < 4 || self.save.stone < 12 {
+            self.notify("Horno: necesitas 4 madera y 12 piedra.");
+            return false;
+        }
+        let (x, y) = self.place_position();
+        if !self.can_place_at(x, y) {
+            self.notify("No hay espacio para el horno delante de ti.");
+            return false;
+        }
+        self.save.wood -= 4;
+        self.save.stone -= 12;
+        self.save.furnaces.push([x as i16, y as i16]);
+        self.notify("Horno colocado. Puedes fundir minerales desde la mochila.");
+        true
+    }
+
+    fn craft_torch(&mut self) -> bool {
+        if self.save.wood < 2 {
+            self.notify("Antorcha: necesitas 2 de madera.");
+            return false;
+        }
+        let (x, y) = self.place_position();
+        if !self.can_place_at(x, y) {
+            self.notify("No puedes colocar la antorcha en ese lugar.");
+            return false;
+        }
+        self.save.wood -= 2;
+        self.save.torches.push([x as i16, y as i16]);
+        self.notify("Antorcha colocada.");
+        true
+    }
+
+    fn smelt_copper(&mut self) -> bool {
+        if !self.near_furnace() {
+            self.notify("Acércate a un horno para fundir minerales.");
+            return false;
+        }
+        if self.save.copper_ore < 3 || self.save.wood < 1 {
+            self.notify("Cobre: necesitas 3 minerales y 1 madera como combustible.");
+            return false;
+        }
+        self.save.copper_ore -= 3;
+        self.save.wood -= 1;
+        self.save.copper_ingots = self.save.copper_ingots.saturating_add(1);
+        self.notify("Lingote de cobre fundido +1.");
+        true
+    }
+
+    fn smelt_iron(&mut self) -> bool {
+        if !self.near_furnace() {
+            self.notify("Acércate a un horno para fundir minerales.");
+            return false;
+        }
+        if self.save.iron_ore < 3 || self.save.wood < 2 {
+            self.notify("Hierro: necesitas 3 minerales y 2 madera como combustible.");
+            return false;
+        }
+        self.save.iron_ore -= 3;
+        self.save.wood -= 2;
+        self.save.iron_ingots = self.save.iron_ingots.saturating_add(1);
+        self.notify("Lingote de hierro fundido +1.");
+        true
+    }
+
 
     fn eat(&mut self) -> bool {
         if self.save.berries == 0 {
