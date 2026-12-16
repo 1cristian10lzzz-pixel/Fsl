@@ -2,7 +2,7 @@ name: Android ARM64 APK
 
 on:
   push:
-    branches: [main, android-3d-foundation, phase1-stability]
+    branches: [main, android-3d-foundation, phase2-gameplay]
   pull_request:
     branches: [main, android-3d-foundation]
   workflow_dispatch:
