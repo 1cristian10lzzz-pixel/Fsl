@@ -495,6 +495,10 @@ impl Game {
         self.near_station(&self.save.furnaces, player, 120.0)
     }
 
+    fn near_campfire(&self, pos: Vec2, radius: f32) -> bool {
+        self.near_station(&self.save.campfires, pos, radius)
+    }
+
     fn gather(&mut self) -> bool {
         let player = vec2(self.save.player[0], self.save.player[1]);
         let (px, py) = Self::tile_at(player);
