@@ -1,21 +1,23 @@
-# FSL: Refugio — prototipo 3D para Android
+# FSL: Refugio — supervivencia voxel 3D para Android
 
-Juego independiente de supervivencia y construccion desarrollado en Rust + Macroquad.
-Este proyecto no incluye codigo ni recursos propietarios de Hytale.
+Juego original de supervivencia y construccion desarrollado en Rust + Macroquad.
+El proyecto no incluye codigo, mapas ni recursos propietarios de otros juegos.
 
 ## Estado de esta rama
 
-- Renderizador voxel 3D ligero con camara en tercera persona y terreno por bloques.
-- Mundo determinista 64x64 con hierba, tierra, agua, arboles, rocas y arbustos.
-- Movimiento, recoleccion, hambre, salud, ciclo dia/noche y criaturas hostiles.
-- Construccion de muros de madera y piedra con colisiones.
-- Herramientas fabricables (hacha, pico y espada) con mejoras de recoleccion y combate.
-- Armadura fabricable que reduce el daño recibido y se representa en el modelo 3D del jugador.
-- Fogatas fabricables que iluminan el entorno y mantienen alejadas a las criaturas.
-- Guardado local automatico, compatible con partidas antiguas.
-- Controles tactiles con joystick y botones; el grupo de botones y el joystick se pueden mover por separado.
+- Renderizador voxel 3D ligero con camara en tercera persona, orbita tactil y zoom por pellizco.
+- Mundo determinista con praderas, musgo, rocas, arena, nieve y agua.
+- Recursos basicos y minerales de cobre y hierro en el bioma rocoso.
+- Supervivencia: hambre, salud, ciclo dia/noche, guardado automatico y criaturas hostiles.
+- Herramientas y armadura con durabilidad, rotura y reparacion.
+- Banco de trabajo para equipo avanzado y horno para fundir minerales.
+- Lingotes de cobre y hierro, antorchas, fogatas y tres tipos de muros.
+- Sombras, lobos y golems con comportamientos, resistencia y botines distintos.
+- Mochila conectada a recetas, estaciones y fundicion.
+- Guardado atomico, copia .bak, recuperacion y migracion de partidas.
+- Joystick y botones tactiles movibles por separado; sensibilidad de camara ajustable.
 
-Esta rama es una version de desarrollo. No se declara terminada ni se garantiza un APK hasta que el flujo de GitHub Actions complete las pruebas y la compilacion.
+La rama Android 3D esta en desarrollo. La compilacion y las pruebas automatizadas se validan mediante GitHub Actions. La instalacion y el rendimiento en dispositivos fisicos siguen requiriendo pruebas manuales.
 
 ## Jugar en escritorio
 
@@ -23,19 +25,21 @@ Esta rama es una version de desarrollo. No se declara terminada ni se garantiza 
 cargo run --release
 ```
 
-WASD o flechas para moverte; E para recoger; B para activar construccion; 1 y 2 para elegir muro; F para comer; Espacio para atacar. Los botones en pantalla tambien se pueden pulsar con raton.
+WASD o flechas para moverte; E para recoger; B para activar construccion; 1, 2 o 3 para seleccionar el tipo de muro; F para comer; Espacio para atacar.
 
 ## Controles tactiles
 
 - Joystick: moverse.
 - USAR/COLOCAR: recoger recursos o colocar el muro seleccionado.
-- MOCHILA: ver recursos y costes de construccion.
+- MOCHILA: consultar materiales, fabricar, reparar equipo, colocar estaciones y fundir minerales.
 - BAYAS: comer y recuperar hambre/salud.
-- MADERA/PIEDRA: seleccionar el material del muro.
-- CONSTRUIR: alternar el modo de construccion.
+- MATERIAL: alternar muro de madera, piedra y reforzado.
+- CONSTRUIR: alternar modo de construccion.
 - ATACAR: golpear criaturas cercanas.
-- ARMADURA: fabrica una proteccion con 8 de madera y 6 de piedra; reduce el daño de los enemigos.
-- MOVER UI (o tecla L): activa el editor de controles. Arrastra el joystick o el grupo de botones y pulsa GUARDAR UI para salir. La distribucion se guarda en la partida.
+- CAM - / CAM +: ajustar sensibilidad tactil de la camara.
+- MOVER UI (o tecla L): arrastrar el joystick o el grupo de botones y guardar la distribucion.
+
+La fundicion necesita un horno cercano; el horno necesita un banco de trabajo cercano. La espada y la armadura tambien requieren estar junto a un banco de trabajo. Los minerales de cobre y hierro requieren un pico con durabilidad disponible.
 
 ## Android ARM64
 
@@ -47,10 +51,11 @@ cargo install cargo-quad-apk --locked
 cargo quad-apk build --release
 ```
 
-El flujo **Android ARM64 APK** instala el NDK, ejecuta formato y tests, y empaqueta el juego con cargo-quad-apk. Si termina correctamente, publica el APK como artefacto descargable en GitHub Actions.
+El flujo **Android ARM64 APK** ejecuta formato y pruebas, compila el APK y valida su manifiesto y biblioteca ARM64. El artefacto se publica en GitHub Actions cuando termina correctamente.
 
-## Sistemas actuales y objetivos
+## Pendiente
 
-**Ya implementados:** mundo 3D voxel basico, camara tercera persona con giro tactil y zoom por pellizco, exploracion, recoleccion, recursos, supervivencia, enemigos nocturnos, combate basico, herramientas y armadura fabricables, fogatas con zona segura, construccion de muros, inventario visual, guardado y controles movibles.
-
-**Pendiente para una version mas completa:** durabilidad de herramientas, mas recetas y estaciones de trabajo, mas bloques y biomas diferenciados, cuevas y estructuras, animaciones, audio, mejores modelos/iluminacion, chunks optimizados, pruebas en dispositivos reales y pulido de rendimiento.
+- Probar instalacion, controles y sesiones largas en telefonos reales.
+- Añadir cuevas, estructuras y progresion de exploracion.
+- Optimizar chunks, mallas, iluminacion, memoria y consumo.
+- Mejorar animaciones, audio, modelos, efectos y pulido visual.
