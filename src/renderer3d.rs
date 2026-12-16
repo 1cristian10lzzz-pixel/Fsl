@@ -39,6 +39,8 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 Ground::Water => Color::new(0.12, 0.34, 0.52, 1.0),
                 Ground::Sand => Color::new(0.72, 0.62, 0.38, 1.0),
                 Ground::Snow => Color::new(0.78, 0.84, 0.90, 1.0),
+                Ground::Rocky => Color::new(0.39, 0.40, 0.38, 1.0),
+                Ground::Moss => Color::new(0.20, 0.39, 0.26, 1.0),
             };
             draw_cube(center, vec3(1.0, 0.24, 1.0), None, ground_color);
             if cell.ground == Ground::Water {
@@ -102,6 +104,42 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                             );
                         }
                     }
+                    Some(Resource::CopperOre) => {
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.31, z as f32 + 0.5),
+                            vec3(0.72, 0.58, 0.68),
+                            None,
+                            Color::new(0.40, 0.41, 0.42, 1.0),
+                        );
+                        for (ox, oy, oz) in
+                            [(0.30, 0.48, 0.32), (0.66, 0.54, 0.58), (0.45, 0.25, 0.72)]
+                        {
+                            draw_cube(
+                                vec3(x as f32 + ox, oy, z as f32 + oz),
+                                vec3(0.18, 0.16, 0.18),
+                                None,
+                                Color::new(0.78, 0.39, 0.20, 1.0),
+                            );
+                        }
+                    }
+                    Some(Resource::IronOre) => {
+                        draw_cube(
+                            vec3(x as f32 + 0.5, 0.31, z as f32 + 0.5),
+                            vec3(0.72, 0.58, 0.68),
+                            None,
+                            Color::new(0.39, 0.42, 0.45, 1.0),
+                        );
+                        for (ox, oy, oz) in
+                            [(0.30, 0.48, 0.32), (0.66, 0.54, 0.58), (0.45, 0.25, 0.72)]
+                        {
+                            draw_cube(
+                                vec3(x as f32 + ox, oy, z as f32 + oz),
+                                vec3(0.18, 0.16, 0.18),
+                                None,
+                                Color::new(0.70, 0.74, 0.79, 1.0),
+                            );
+                        }
+                    }
                     None => {}
                 }
             }
@@ -111,10 +149,10 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                 .iter()
                 .find(|w| w[0] as i32 == x && w[1] as i32 == z)
             {
-                let color = if wall[2] == 0 {
-                    Color::new(0.48, 0.29, 0.15, 1.0)
-                } else {
-                    Color::new(0.52, 0.56, 0.57, 1.0)
+                let color = match wall[2] {
+                    0 => Color::new(0.48, 0.29, 0.15, 1.0),
+                    1 => Color::new(0.52, 0.56, 0.57, 1.0),
+                    _ => Color::new(0.37, 0.44, 0.47, 1.0),
                 };
                 draw_cube(
                     vec3(x as f32 + 0.5, 0.55, z as f32 + 0.5),
@@ -128,6 +166,86 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
                     BLACK,
                 );
             }
+        }
+    }
+
+    // Banco de trabajo: tablero, patas y detalles de herramienta.
+    for station in &save.workbenches {
+        let x = station[0] as f32;
+        let z = station[1] as f32;
+        if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+            draw_cube(
+                vec3(x + 0.5, 0.48, z + 0.5),
+                vec3(0.92, 0.18, 0.82),
+                None,
+                Color::new(0.42, 0.25, 0.13, 1.0),
+            );
+            for (dx, dz) in [(0.12, 0.12), (0.88, 0.12), (0.12, 0.88), (0.88, 0.88)] {
+                draw_cube(
+                    vec3(x + dx, 0.22, z + dz),
+                    vec3(0.12, 0.48, 0.12),
+                    None,
+                    Color::new(0.29, 0.18, 0.11, 1.0),
+                );
+            }
+            draw_cube(
+                vec3(x + 0.50, 0.60, z + 0.47),
+                vec3(0.28, 0.08, 0.28),
+                None,
+                Color::new(0.67, 0.60, 0.45, 1.0),
+            );
+        }
+    }
+
+    // Hornos: bloque de piedra con boca caliente.
+    for station in &save.furnaces {
+        let x = station[0] as f32;
+        let z = station[1] as f32;
+        if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+            draw_cube(
+                vec3(x + 0.5, 0.42, z + 0.5),
+                vec3(0.90, 0.82, 0.90),
+                None,
+                Color::new(0.43, 0.45, 0.45, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.35, z + 0.05),
+                vec3(0.42, 0.38, 0.07),
+                None,
+                Color::new(0.08, 0.10, 0.11, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.35, z + 0.10),
+                vec3(0.22, 0.17, 0.05),
+                None,
+                Color::new(1.0, 0.37, 0.06, 1.0),
+            );
+        }
+    }
+
+    // Antorchas: poste y llama luminosa.
+    for torch in &save.torches {
+        let x = torch[0] as f32;
+        let z = torch[1] as f32;
+        if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+            draw_cube(
+                vec3(x + 0.5, 0.40, z + 0.5),
+                vec3(0.12, 0.72, 0.12),
+                None,
+                Color::new(0.34, 0.21, 0.12, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 0.88, z + 0.5),
+                vec3(0.20, 0.24, 0.20),
+                None,
+                Color::new(1.0, 0.55, 0.10, 1.0),
+            );
+            draw_cube(
+                vec3(x + 0.5, 1.05, z + 0.5),
+                vec3(0.11, 0.18, 0.11),
+                None,
+                Color::new(1.0, 0.85, 0.35, 1.0),
+            );
         }
     }
 
@@ -161,23 +279,58 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         let x = creature.x / TILE;
         let z = creature.y / TILE;
         if (x - player_x).abs() < 18.0 && (z - player_z).abs() < 18.0 {
+            let (body, eye) = match creature.kind {
+                super::CreatureKind::Shade => (
+                    Color::new(0.20, 0.12, 0.24, 1.0),
+                    Color::new(1.0, 0.18, 0.12, 1.0),
+                ),
+                super::CreatureKind::Wolf => (
+                    Color::new(0.42, 0.34, 0.28, 1.0),
+                    Color::new(0.95, 0.68, 0.20, 1.0),
+                ),
+                super::CreatureKind::Golem => (
+                    Color::new(0.38, 0.43, 0.47, 1.0),
+                    Color::new(0.35, 0.85, 1.0, 1.0),
+                ),
+            };
+            let size = if creature.kind == super::CreatureKind::Golem {
+                0.78
+            } else {
+                0.58
+            };
             draw_cube(
-                vec3(x, 0.48, z),
-                vec3(0.58, 0.86, 0.58),
+                vec3(
+                    x,
+                    if creature.kind == super::CreatureKind::Golem {
+                        0.62
+                    } else {
+                        0.48
+                    },
+                    z,
+                ),
+                vec3(
+                    size,
+                    if creature.kind == super::CreatureKind::Golem {
+                        1.18
+                    } else {
+                        0.86
+                    },
+                    size,
+                ),
                 None,
-                Color::new(0.20, 0.12, 0.24, 1.0),
+                body,
             );
             draw_cube(
                 vec3(x - 0.13, 0.65, z - 0.28),
                 vec3(0.09, 0.09, 0.05),
                 None,
-                Color::new(1.0, 0.18, 0.12, 1.0),
+                eye,
             );
             draw_cube(
                 vec3(x + 0.13, 0.65, z - 0.28),
                 vec3(0.09, 0.09, 0.05),
                 None,
-                Color::new(1.0, 0.18, 0.12, 1.0),
+                eye,
             );
         }
     }
@@ -194,7 +347,7 @@ pub fn draw_world(save: &Save, night: bool, yaw: f32, pitch: f32, zoom: f32) {
         None,
         Color::new(0.22, 0.43, 0.34, 1.0),
     );
-    if save.armor {
+    if save.armor && save.armor_durability > 0 {
         draw_cube(
             vec3(player_x, 0.58, player_z - 0.03),
             vec3(0.54, 0.42, 0.54),

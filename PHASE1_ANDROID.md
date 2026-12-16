@@ -1,37 +1,43 @@
 # Fases de desarrollo — FSL: Refugio
 
-## Fase 1 — Fundacion Android y mundo 3D
+## Fase 1 — Fundacion y estabilidad Android
 
-- [x] Configurar el paquete Android y SDK minimo.
+- [x] Configurar el paquete Android, SDK minimo y compilacion ARM64.
 - [x] Crear flujo CI para formato, tests y APK ARM64.
 - [x] Corregir la instalacion de NDK en el flujo.
-- [x] Añadir renderizador voxel 3D y camara en tercera persona.
-- [ ] Confirmar cargo fmt y cargo test en CI.
-- [ ] Confirmar build ARM64 y obtener APK.
-- [ ] Instalar y probar en un dispositivo fisico.
+- [x] Añadir renderizador voxel 3D y camara orbital tactil.
+- [x] Guardado atomico, copia .bak y recuperacion de partidas dañadas.
+- [x] Migrar partidas antiguas y validar datos de guardado.
+- [x] Corregir colisiones, colocacion, enfriamiento del ataque y reaparicion.
+- [x] Añadir sensibilidad de camara configurable y guardada.
+- [x] Confirmar cargo fmt y cargo test en CI.
+- [x] Confirmar build ARM64 y validar estructura del APK.
+- [ ] Instalar y probar manualmente en un dispositivo fisico Android.
 
-## Fase 2 — Jugabilidad y controles
+## Fase 2 — Jugabilidad y progresion
 
-- [x] Mantener movimiento, recoleccion, salud, hambre y guardado.
-- [x] Representar terreno, arboles, rocas, arbustos, muros y criaturas en 3D.
-- [x] Hacer persistente la configuracion de controles sin romper partidas antiguas.
-- [x] Permitir mover el joystick y el grupo de botones por separado.
-- [x] Mantener las acciones principales de supervivencia y construccion.
-- [ ] Camara tactil orbital y sensibilidad configurable.
-- [ ] Herramientas, durabilidad, mas recetas y estaciones de fabricacion.
-- [ ] Mas bloques, biomas, criaturas y progresion.
-- [ ] Pruebas de usabilidad y rendimiento en varios telefonos.
+- [x] Mantener mundo, movimiento, recoleccion, hambre, salud y guardado.
+- [x] Añadir biomas rocosos y de musgo, cobre y hierro extraibles.
+- [x] Añadir durabilidad y reparacion de hacha, pico, espada y armadura.
+- [x] Añadir banco de trabajo y horno con requisitos de proximidad.
+- [x] Fundir minerales en lingotes usando combustible.
+- [x] Añadir antorchas y muros reforzados.
+- [x] Añadir tres tipos de criaturas con atributos y botines distintos.
+- [x] Conectar las recetas a botones funcionales en la mochila.
+- [x] Mostrar materiales, lingotes y estado del equipo en la interfaz.
+- [x] Mantener compatibilidad y migracion de partidas de Fase 1.
+- [ ] Confirmar pruebas y compilacion Android de esta fase en CI.
+- [ ] Probar usabilidad, rendimiento y equilibrio en varios telefonos.
 
-## Fase 3 — Integracion y entrega
+## Fase 3 — Contenido, optimizacion y entrega
 
-- [ ] Completar contenido y progresion de la primera version.
+- [ ] Añadir estructuras, cuevas y progresion de exploracion.
 - [ ] Optimizar chunks, mallas, iluminacion, memoria y consumo.
-- [ ] Pruebas de guardado, estabilidad y sesiones largas en Android.
-- [ ] Generar APK firmado para distribucion y ZIP del proyecto.
-- [ ] Publicar notas de version y lista de limitaciones conocidas.
+- [ ] Mejorar animaciones, audio, modelos y efectos.
+- [ ] Ejecutar sesiones largas y pruebas fisicas en Android.
+- [ ] Generar APK firmado para distribucion y notas de version.
 
 ## Alcance
 
-El objetivo de "50%" se refiere a cubrir una parte amplia de los sistemas tipicos de un
-juego sandbox de aventura/supervivencia mediante implementacion original. No significa
-copiar la mitad de Hytale ni incluir sus mapas, codigo, personajes o recursos protegidos.
+FSL es un juego original de supervivencia y construccion desarrollado en Rust + Macroquad.
+No utiliza codigo, mapas ni recursos propietarios de otros juegos.
