@@ -1,5 +1,6 @@
 use macroquad::prelude::*;
 use std::collections::HashSet;
+mod mesh;
 mod physics;
 mod raycast;
 mod save;
