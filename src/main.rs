@@ -131,7 +131,7 @@ async fn main() {
             camera_position.to_array(),
             look.to_array(),
             6.0,
-            |x, y, z| solid_blocks.contains(&(x, y, z)),
+            |x, y, z| block_map.contains_key(&(x, y, z)),
         );
         let camera = Camera3D {
             position: camera_position,
@@ -192,7 +192,7 @@ async fn main() {
             } else if place_rect.contains(vec2(mx, my)) {
                 if let Some(hit) = ray_hit {
                     let [bx, by, bz] = hit.previous;
-                    if !solid_blocks.contains(&(bx, by, bz)) {
+                    if !block_map.contains_key(&(bx, by, bz)) {
                         blocks.push(Block { x: bx, y: by, z: bz, kind: selected });
                         block_map.insert((bx, by, bz), block_id_from_kind(selected));
                         render_meshes = build_world_meshes(&block_map);
