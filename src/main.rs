@@ -129,7 +129,7 @@ async fn main() {
         let sh = screen_height();
         draw_rectangle(12.0, 12.0, 290.0, 66.0, Color::from_rgba(12, 18, 25, 190));
         draw_text("TITÁN  |  Prototipo jugable 3D", 24.0, 38.0, 22.0, WHITE);
-        draw_text("WASD mover  |  Espacio/Shift subir-bajar  |  1-3 bloques", 24.0, 63.0, 15.0, LIGHTGRAY);
+        draw_text("WASD mover  |  Espacio saltar  |  1-3 bloques", 24.0, 63.0, 15.0, LIGHTGRAY);
 
         let joystick = vec2(72.0, sh - 78.0);
         draw_circle(joystick.x, joystick.y, 48.0, Color::from_rgba(20, 28, 38, 150));
