@@ -1,4 +1,6 @@
 use macroquad::prelude::*;
+use std::collections::HashSet;
+mod physics;
 mod world;
 
 const WORLD_RADIUS: i32 = 12;
@@ -73,7 +75,10 @@ fn nearest_block(blocks: &[Block], target: Vec3) -> Option<usize> {
 #[macroquad::main("TITÁN")]
 async fn main() {
     let mut blocks = make_world();
-    let mut player = vec3(0.0, 5.0, 8.0);
+    let mut solid_blocks: HashSet<(i32, i32, i32)> = blocks.iter().map(|b| (b.x, b.y, b.z)).collect();
+    let mut player = vec3(0.0, 12.0, 8.0);
+    let mut vertical_velocity = 0.0_f32;
+    let mut grounded = false;
     let mut yaw = 0.0_f32;
     let mut pitch = -0.28_f32;
     let mut selected = 0_u8;
@@ -89,17 +94,27 @@ async fn main() {
         if is_key_down(KeyCode::S) || is_key_down(KeyCode::Down) { movement -= forward; }
         if is_key_down(KeyCode::D) || is_key_down(KeyCode::Right) { movement += right; }
         if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) { movement -= right; }
-        if movement.length() > 0.0 { player += movement.normalize() * (5.0 * dt); }
-        if is_key_down(KeyCode::Space) { player.y += 4.0 * dt; }
-        if is_key_down(KeyCode::LeftShift) { player.y -= 4.0 * dt; }
+        if is_key_pressed(KeyCode::Space) && grounded { vertical_velocity = 8.5; }
+        vertical_velocity -= 24.0 * dt;
+        let horizontal = if movement.length() > 0.0 { movement.normalize() * 5.0 } else { Vec3::ZERO };
+        let motion = physics::move_player(
+            player.to_array(),
+            [horizontal.x, vertical_velocity, horizontal.z],
+            dt,
+            |x, y, z| solid_blocks.contains(&(x, y, z)),
+        );
+        player = vec3(motion.position[0], motion.position[1], motion.position[2]);
+        vertical_velocity = motion.velocity[1];
+        grounded = motion.grounded;
         if is_key_pressed(KeyCode::Key1) { selected = 0; }
         if is_key_pressed(KeyCode::Key2) { selected = 1; }
         if is_key_pressed(KeyCode::Key3) { selected = 2; }
 
         let look = vec3(yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
-        let target = player + look * 3.0;
+        let camera_position = player + vec3(0.0, 1.62, 0.0);
+        let target = camera_position + look * 3.0;
         let camera = Camera3D {
-            position: player,
+            position: camera_position,
             target,
             up: vec3(0.0, 1.0, 0.0),
             ..Default::default()
@@ -132,7 +147,14 @@ async fn main() {
             if mx < 150.0 && my > sh - 145.0 {
                 let delta = vec2(mx - joystick.x, my - joystick.y);
                 if delta.length() > 10.0 {
-                    player += (right * delta.x - forward * delta.y) * (dt * 0.055);
+                    let touch = (right * delta.x - forward * delta.y) * 2.75;
+                    let moved = physics::move_player(
+                        player.to_array(),
+                        [touch.x, 0.0, touch.z],
+                        dt,
+                        |x, y, z| solid_blocks.contains(&(x, y, z)),
+                    );
+                    player = vec3(moved.position[0], moved.position[1], moved.position[2]);
                 }
             }
         }
@@ -140,7 +162,8 @@ async fn main() {
             let (mx, my) = mouse_position();
             if break_rect.contains(vec2(mx, my)) {
                 if let Some(i) = nearest_block(&blocks, target) {
-                    blocks.remove(i);
+                    let removed = blocks.remove(i);
+                    solid_blocks.remove(&(removed.x, removed.y, removed.z));
                     message = "Bloque eliminado".to_string();
                 }
             } else if place_rect.contains(vec2(mx, my)) {
@@ -150,6 +173,7 @@ async fn main() {
                 let bz = place_at.z as i32;
                 if !blocks.iter().any(|b| b.x == bx && b.y == by && b.z == bz) {
                     blocks.push(Block { x: bx, y: by, z: bz, kind: selected });
+                    solid_blocks.insert((bx, by, bz));
                     message = "Bloque colocado".to_string();
                 }
             } else if mx > 150.0 && my < sh - 120.0 {
@@ -157,7 +181,10 @@ async fn main() {
             }
         }
         if is_mouse_button_pressed(MouseButton::Right) {
-            if let Some(i) = nearest_block(&blocks, target) { blocks.remove(i); }
+            if let Some(i) = nearest_block(&blocks, target) {
+                let removed = blocks.remove(i);
+                solid_blocks.remove(&(removed.x, removed.y, removed.z));
+            }
         }
         if is_key_pressed(KeyCode::Q) { yaw -= 0.12; }
         if is_key_pressed(KeyCode::E) { yaw += 0.12; }
