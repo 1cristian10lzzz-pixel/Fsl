@@ -1,1023 +1,156 @@
 use macroquad::prelude::*;
-use serde::{Deserialize, Serialize};
-use std::fs;
-use std::path::PathBuf;
 
-const MAP_SIZE: usize = 64;
-const TILE: f32 = 40.0;
-const SAVE_FILE: &str = "refugio-save.json";
+const WORLD_RADIUS: i32 = 12;
+const BLOCK_SIZE: f32 = 1.0;
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-enum Resource {
-    Tree,
-    Rock,
-    BerryBush,
+#[derive(Clone, Copy)]
+struct Block { x: i32, y: i32, z: i32, kind: u8 }
+
+fn terrain_height(x: i32, z: i32) -> i32 {
+    let a = ((x as f32 * 0.19).sin() * 2.2) as i32;
+    let b = ((z as f32 * 0.16).cos() * 1.8) as i32;
+    (a + b).clamp(-2, 3)
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
-enum Ground {
-    Grass,
-    Dirt,
-    Water,
-}
-
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-struct Cell {
-    ground: Ground,
-    resource: Option<Resource>,
-    depleted: bool,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct Creature {
-    x: f32,
-    y: f32,
-    health: u8,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-struct Save {
-    player: [f32; 2],
-    cells: Vec<Cell>,
-    wood: u32,
-    stone: u32,
-    berries: u32,
-    health: f32,
-    hunger: f32,
-    walls: Vec<[i16; 3]>,
-    creatures: Vec<Creature>,
-    elapsed: f32,
-}
-
-struct Game {
-    save: Save,
-    build_mode: bool,
-    selected_wall: u8,
-    inventory_open: bool,
-    message: String,
-    message_timer: f32,
-    save_error: String,
-    attack_cooldown: f32,
-    save_timer: f32,
-}
-
-impl Game {
-    fn new() -> Self {
-        let mut cells = Vec::with_capacity(MAP_SIZE * MAP_SIZE);
-        for y in 0..MAP_SIZE {
-            for x in 0..MAP_SIZE {
-                let n = hash(x as u32, y as u32);
-                let center_dist = ((x as f32 - 32.0).powi(2) + (y as f32 - 32.0).powi(2)).sqrt();
-                let ground = if (n.is_multiple_of(97) && center_dist > 5.0)
-                    || (x > 12 && x < 17 && y > 42 && y < 49)
-                {
-                    Ground::Water
-                } else if n.is_multiple_of(11) {
-                    Ground::Dirt
-                } else {
-                    Ground::Grass
-                };
-                let resource = if center_dist < 3.0 || ground == Ground::Water {
-                    None
-                } else {
-                    match n % 15 {
-                        0..=2 => Some(Resource::Tree),
-                        3 => Some(Resource::Rock),
-                        4 => Some(Resource::BerryBush),
-                        _ => None,
-                    }
-                };
-                cells.push(Cell {
-                    ground,
-                    resource,
-                    depleted: false,
-                });
-            }
-        }
-        Self {
-            save: Save {
-                player: [32.5 * TILE, 32.5 * TILE],
-                cells,
-                wood: 0,
-                stone: 0,
-                berries: 3,
-                health: 100.0,
-                hunger: 100.0,
-                walls: Vec::new(),
-                creatures: Vec::new(),
-                elapsed: 0.0,
-            },
-            build_mode: false,
-            selected_wall: 0,
-            inventory_open: false,
-            message: "Explora el bosque. Busca recursos y construye tu refugio.".into(),
-            message_timer: 5.0,
-            save_error: String::new(),
-            attack_cooldown: 0.0,
-            save_timer: 0.0,
-        }
-    }
-
-    fn load(bytes: &[u8]) -> Option<Self> {
-        let save: Save = serde_json::from_slice(bytes).ok()?;
-        if save.cells.len() != MAP_SIZE * MAP_SIZE
-            || save.player.iter().any(|v| !v.is_finite())
-            || save.health < 0.0
-            || save.health > 100.0
-        {
-            return None;
-        }
-        Some(Self {
-            save,
-            build_mode: false,
-            selected_wall: 0,
-            inventory_open: false,
-            message: "Partida cargada.".into(),
-            message_timer: 2.5,
-            save_error: String::new(),
-            attack_cooldown: 0.0,
-            save_timer: 0.0,
-        })
-    }
-
-    fn index(x: i32, y: i32) -> Option<usize> {
-        if x < 0 || y < 0 || x >= MAP_SIZE as i32 || y >= MAP_SIZE as i32 {
-            None
-        } else {
-            Some(y as usize * MAP_SIZE + x as usize)
-        }
-    }
-
-    fn tile_at(pos: Vec2) -> (i32, i32) {
-        ((pos.x / TILE).floor() as i32, (pos.y / TILE).floor() as i32)
-    }
-
-    fn wall_at(&self, x: i32, y: i32) -> bool {
-        self.save
-            .walls
-            .iter()
-            .any(|w| w[0] as i32 == x && w[1] as i32 == y)
-    }
-
-    fn blocked(&self, pos: Vec2) -> bool {
-        let (x, y) = Self::tile_at(pos);
-        let water = Self::index(x, y)
-            .map(|i| self.save.cells[i].ground == Ground::Water)
-            .unwrap_or(true);
-        water || self.wall_at(x, y)
-    }
-
-    fn notify(&mut self, text: &str) {
-        self.message = text.into();
-        self.message_timer = 2.4;
-    }
-
-    fn gather(&mut self) -> bool {
-        let player = vec2(self.save.player[0], self.save.player[1]);
-        let (px, py) = Self::tile_at(player);
-        let mut nearest: Option<(usize, f32)> = None;
-        for y in py - 1..=py + 1 {
-            for x in px - 1..=px + 1 {
-                let Some(i) = Self::index(x, y) else { continue };
-                let cell = self.save.cells[i];
-                if cell.resource.is_none() || cell.depleted {
-                    continue;
-                }
-                let center = vec2((x as f32 + 0.5) * TILE, (y as f32 + 0.5) * TILE);
-                let distance = player.distance(center);
-                if distance <= 76.0 && nearest.is_none_or(|(_, d)| distance < d) {
-                    nearest = Some((i, distance));
-                }
-            }
-        }
-        let Some((i, _)) = nearest else {
-            self.notify("No hay recursos cerca.");
-            return false;
-        };
-        let cell = &mut self.save.cells[i];
-        cell.depleted = true;
-        match cell.resource {
-            Some(Resource::Tree) => {
-                self.save.wood += 4;
-                self.notify("Madera +4");
-            }
-            Some(Resource::Rock) => {
-                self.save.stone += 3;
-                self.notify("Piedra +3");
-            }
-            Some(Resource::BerryBush) => {
-                self.save.berries += 3;
-                self.notify("Bayas +3");
-            }
-            None => return false,
-        }
-        true
-    }
-
-    fn build(&mut self) -> bool {
-        let player = vec2(self.save.player[0], self.save.player[1]);
-        let (px, py) = Self::tile_at(player);
-        let mut candidates = Vec::new();
-        for (x, y) in [(px + 1, py), (px - 1, py), (px, py + 1), (px, py - 1)] {
-            let Some(i) = Self::index(x, y) else { continue };
-            if self.save.cells[i].ground != Ground::Water && !self.wall_at(x, y) {
-                candidates.push((x, y));
-            }
-        }
-        let Some((x, y)) = candidates.into_iter().next() else {
-            self.notify("No hay espacio para construir.");
-            return false;
-        };
-        if self.selected_wall == 0 {
-            if self.save.wood < 3 {
-                self.notify("Muro de madera: necesitas 3 de madera.");
-                return false;
-            }
-            self.save.wood -= 3;
-        } else {
-            if self.save.stone < 2 {
-                self.notify("Muro de piedra: necesitas 2 de piedra.");
-                return false;
-            }
-            self.save.stone -= 2;
-        }
-        self.save
-            .walls
-            .push([x as i16, y as i16, self.selected_wall as i16]);
-        self.notify(if self.selected_wall == 0 {
-            "Muro de madera construido."
-        } else {
-            "Muro de piedra construido."
-        });
-        true
-    }
-
-    fn eat(&mut self) -> bool {
-        if self.save.berries == 0 {
-            self.notify("No tienes bayas. Busca un arbusto.");
-            return false;
-        }
-        self.save.berries -= 1;
-        self.save.hunger = (self.save.hunger + 30.0).min(100.0);
-        self.save.health = (self.save.health + 8.0).min(100.0);
-        self.notify("Una baya te devuelve fuerzas.");
-        true
-    }
-
-    fn attack(&mut self) -> bool {
-        let player = vec2(self.save.player[0], self.save.player[1]);
-        let Some(i) = self
-            .save
-            .creatures
-            .iter()
-            .position(|c| player.distance(vec2(c.x, c.y)) < 78.0)
-        else {
-            self.notify("No hay criaturas cerca.");
-            return false;
-        };
-        if self.save.creatures[i].health > 1 {
-            self.save.creatures[i].health -= 1;
-            self.notify("Has golpeado a la criatura.");
-        } else {
-            self.save.creatures.remove(i);
-            self.save.wood += 1;
-            self.notify("La criatura huyo. Madera +1");
-        }
-        true
-    }
-
-    fn update_creatures(&mut self, dt: f32) {
-        let player = vec2(self.save.player[0], self.save.player[1]);
-        let mut was_hit = false;
-        let cells = &self.save.cells;
-        let walls = &self.save.walls;
-        for creature in &mut self.save.creatures {
-            let pos = vec2(creature.x, creature.y);
-            let delta = player - pos;
-            if delta.length() < 260.0 && delta.length() > 25.0 {
-                let step = delta.normalize() * 36.0 * dt;
-                let next = pos + step;
-                let (tx, ty) = Self::tile_at(next);
-                let blocked = Self::index(tx, ty)
-                    .map(|i| cells[i].ground == Ground::Water)
-                    .unwrap_or(true)
-                    || walls.iter().any(|w| w[0] as i32 == tx && w[1] as i32 == ty);
-                if !blocked {
-                    creature.x = next.x;
-                    creature.y = next.y;
-                }
-            } else if delta.length() <= 25.0 && self.attack_cooldown <= 0.0 {
-                was_hit = true;
-            }
-        }
-        if was_hit && self.attack_cooldown <= 0.0 {
-            self.save.health = (self.save.health - 7.0).max(0.0);
-            self.attack_cooldown = 1.0;
-            self.notify("Una criatura te ha alcanzado. ¡Huye!");
-        }
-    }
-
-    fn update(&mut self, dt: f32, movement: Vec2) -> bool {
-        self.save.elapsed += dt;
-        self.save_timer += dt;
-        self.message_timer = (self.message_timer - dt).max(0.0);
-        self.attack_cooldown = (self.attack_cooldown - dt).max(0.0);
-        let mut player = vec2(self.save.player[0], self.save.player[1]);
-        let delta = movement.clamp_length_max(1.0) * (170.0 * dt);
-        for axis in [vec2(delta.x, 0.0), vec2(0.0, delta.y)] {
-            let next = player + axis;
-            if !self.blocked(next) {
-                player = next;
-            }
-        }
-        self.save.player = [player.x, player.y];
-        self.save.hunger = (self.save.hunger - dt * 0.22).max(0.0);
-        if self.save.hunger <= 0.0 && self.save.elapsed % 2.0 < dt {
-            self.save.health = (self.save.health - 1.0).max(0.0);
-        }
-
-        let is_night = self.is_night();
-        if is_night
-            && self.save.creatures.len() < 6
-            && hash(self.save.elapsed as u32, self.save.creatures.len() as u32).is_multiple_of(500)
-        {
-            let angle =
-                hash(self.save.elapsed as u32, 99) as f32 / u32::MAX as f32 * std::f32::consts::TAU;
-            let spawn = vec2(self.save.player[0], self.save.player[1])
-                + vec2(angle.cos(), angle.sin()) * 320.0;
-            let (x, y) = Self::tile_at(spawn);
-            if let Some(i) = Self::index(x, y) {
-                if self.save.cells[i].ground != Ground::Water && !self.wall_at(x, y) {
-                    self.save.creatures.push(Creature {
-                        x: spawn.x,
-                        y: spawn.y,
-                        health: 2,
-                    });
-                }
-            }
-        }
-        self.update_creatures(dt);
-        if self.save_timer >= 8.0 {
-            self.save_timer = 0.0;
-            true
-        } else {
-            false
-        }
-    }
-
-    fn is_night(&self) -> bool {
-        (self.save.elapsed % 240.0) > 160.0
-    }
-}
-
-fn hash(x: u32, y: u32) -> u32 {
-    let mut n = x
-        .wrapping_mul(374_761_393)
-        .wrapping_add(y.wrapping_mul(668_265_263));
-    n = (n ^ (n >> 13)).wrapping_mul(1_274_126_177);
-    n ^ (n >> 16)
-}
-
-#[cfg(not(target_os = "android"))]
-fn persistence_path() -> Result<PathBuf, String> {
-    Ok(PathBuf::from(SAVE_FILE))
-}
-
-#[cfg(target_os = "android")]
-fn persistence_path() -> Result<PathBuf, String> {
-    use jni::objects::{JObject, JString};
-    use jni::JavaVM;
-
-    let context = ndk_context::android_context();
-    let vm = unsafe { JavaVM::from_raw(context.vm().cast()) }.map_err(|e| e.to_string())?;
-    let mut env = vm.attach_current_thread().map_err(|e| e.to_string())?;
-    let activity = unsafe { JObject::from_raw(context.context().cast()) };
-    let directory = env
-        .call_method(&activity, "getFilesDir", "()Ljava/io/File;", &[])
-        .and_then(|value| value.l())
-        .map_err(|e| e.to_string())?;
-    let path: JString = env
-        .call_method(&directory, "getAbsolutePath", "()Ljava/lang/String;", &[])
-        .and_then(|value| value.l())
-        .map_err(|e| e.to_string())?
-        .into();
-    let path = env
-        .get_string(&path)
-        .map_err(|e| e.to_string())?
-        .to_string_lossy()
-        .into_owned();
-    Ok(PathBuf::from(path).join(SAVE_FILE))
-}
-
-fn draw_button(label: &str, rect: Rect, active: bool, accent: bool) {
-    let color = if active {
-        Color::new(0.76, 0.55, 0.27, 0.98)
-    } else if accent {
-        Color::new(0.19, 0.36, 0.27, 0.94)
-    } else {
-        Color::new(0.10, 0.16, 0.14, 0.88)
-    };
-    draw_rectangle(rect.x, rect.y, rect.w, rect.h, color);
-    draw_rectangle_lines(
-        rect.x,
-        rect.y,
-        rect.w,
-        rect.h,
-        2.0,
-        Color::new(0.82, 0.72, 0.46, 0.9),
-    );
-    let size = if label.len() > 10 { 15.0 } else { 18.0 };
-    let dims = measure_text(label, None, size as u16, 1.0);
-    draw_text(
-        label,
-        rect.x + (rect.w - dims.width) / 2.0,
-        rect.y + rect.h / 2.0 + dims.height / 3.0,
-        size,
-        WHITE,
-    );
-}
-
-fn inside(rect: Rect, p: Vec2) -> bool {
-    p.x >= rect.x && p.x <= rect.x + rect.w && p.y >= rect.y && p.y <= rect.y + rect.h
-}
-
-fn draw_scene(game: &Game, camera: Vec2) {
-    let width = screen_width();
-    let height = screen_height();
-    let left = ((camera.x - width / 2.0) / TILE).floor() as i32 - 1;
-    let top = ((camera.y - height / 2.0) / TILE).floor() as i32 - 1;
-    let right = left + (width / TILE).ceil() as i32 + 3;
-    let bottom = top + (height / TILE).ceil() as i32 + 3;
-    for y in top.max(0)..bottom.min(MAP_SIZE as i32) {
-        for x in left.max(0)..right.min(MAP_SIZE as i32) {
-            let i = y as usize * MAP_SIZE + x as usize;
-            let cell = game.save.cells[i];
-            let screen = vec2(
-                x as f32 * TILE - camera.x + width / 2.0,
-                y as f32 * TILE - camera.y + height / 2.0,
-            );
-            let base = match cell.ground {
-                Ground::Grass if hash(x as u32, y as u32).is_multiple_of(4) => {
-                    Color::new(0.29, 0.48, 0.26, 1.0)
-                }
-                Ground::Grass => Color::new(0.34, 0.54, 0.29, 1.0),
-                Ground::Dirt => Color::new(0.51, 0.43, 0.28, 1.0),
-                Ground::Water => Color::new(0.20, 0.42, 0.53, 1.0),
-            };
-            draw_rectangle(screen.x, screen.y, TILE + 1.0, TILE + 1.0, base);
-            match cell.resource.filter(|_| !cell.depleted) {
-                Some(Resource::Tree) => {
-                    draw_rectangle(
-                        screen.x + 17.0,
-                        screen.y + 21.0,
-                        7.0,
-                        15.0,
-                        Color::new(0.37, 0.25, 0.13, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 20.0,
-                        screen.y + 19.0,
-                        14.5,
-                        Color::new(0.12, 0.32, 0.18, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 13.0,
-                        screen.y + 23.0,
-                        8.0,
-                        Color::new(0.17, 0.39, 0.20, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 27.0,
-                        screen.y + 21.0,
-                        8.0,
-                        Color::new(0.20, 0.43, 0.22, 1.0),
-                    );
-                }
-                Some(Resource::Rock) => {
-                    draw_circle(
-                        screen.x + 20.0,
-                        screen.y + 24.0,
-                        11.0,
-                        Color::new(0.52, 0.54, 0.49, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 17.0,
-                        screen.y + 20.0,
-                        5.0,
-                        Color::new(0.68, 0.70, 0.65, 1.0),
-                    );
-                }
-                Some(Resource::BerryBush) => {
-                    draw_circle(
-                        screen.x + 20.0,
-                        screen.y + 25.0,
-                        10.0,
-                        Color::new(0.12, 0.36, 0.19, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 15.0,
-                        screen.y + 23.0,
-                        2.2,
-                        Color::new(0.83, 0.23, 0.25, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 24.0,
-                        screen.y + 27.0,
-                        2.2,
-                        Color::new(0.90, 0.33, 0.27, 1.0),
-                    );
-                    draw_circle(
-                        screen.x + 22.0,
-                        screen.y + 19.0,
-                        2.2,
-                        Color::new(0.90, 0.33, 0.27, 1.0),
-                    );
-                }
-                None => {
-                    if hash(x as u32, y as u32).is_multiple_of(17) && cell.ground == Ground::Grass {
-                        draw_circle(
-                            screen.x + 11.0,
-                            screen.y + 13.0,
-                            1.4,
-                            Color::new(0.81, 0.75, 0.42, 1.0),
-                        );
-                    }
-                }
-            }
-            if game.wall_at(x, y) {
-                let wood_wall = game
-                    .save
-                    .walls
-                    .iter()
-                    .find(|w| w[0] as i32 == x && w[1] as i32 == y)
-                    .is_some_and(|w| w[2] == 0);
-                let wall_color = if wood_wall {
-                    Color::new(0.47, 0.30, 0.17, 1.0)
-                } else {
-                    Color::new(0.52, 0.56, 0.53, 1.0)
-                };
-                draw_rectangle(screen.x + 4.0, screen.y + 4.0, 32.0, 32.0, wall_color);
-                draw_rectangle_lines(
-                    screen.x + 4.0,
-                    screen.y + 4.0,
-                    32.0,
-                    32.0,
-                    2.0,
-                    Color::new(0.19, 0.20, 0.16, 1.0),
-                );
+fn make_world() -> Vec<Block> {
+    let mut blocks = Vec::new();
+    for x in -WORLD_RADIUS..=WORLD_RADIUS {
+        for z in -WORLD_RADIUS..=WORLD_RADIUS {
+            let h = terrain_height(x, z);
+            for y in -3..=h {
+                let kind = if y == h { 0 } else if y >= h - 2 { 1 } else { 2 };
+                blocks.push(Block { x, y, z, kind });
             }
         }
     }
+    blocks
+}
 
-    for creature in &game.save.creatures {
-        let p = vec2(
-            creature.x - camera.x + width / 2.0,
-            creature.y - camera.y + height / 2.0,
-        );
-        draw_circle(p.x, p.y, 13.0, Color::new(0.18, 0.13, 0.22, 1.0));
-        draw_circle(p.x - 4.0, p.y - 2.0, 2.0, Color::new(0.96, 0.24, 0.20, 1.0));
-        draw_circle(p.x + 4.0, p.y - 2.0, 2.0, Color::new(0.96, 0.24, 0.20, 1.0));
-    }
-
-    let player = vec2(
-        game.save.player[0] - camera.x + width / 2.0,
-        game.save.player[1] - camera.y + height / 2.0,
-    );
-    draw_circle(
-        player.x,
-        player.y + 4.0,
-        12.0,
-        Color::new(0.10, 0.14, 0.12, 0.35),
-    );
-    draw_circle(player.x, player.y, 10.5, Color::new(0.83, 0.68, 0.46, 1.0));
-    draw_rectangle(
-        player.x - 8.0,
-        player.y - 4.0,
-        16.0,
-        8.0,
-        Color::new(0.28, 0.43, 0.35, 1.0),
-    );
-    draw_circle(
-        player.x - 3.0,
-        player.y - 1.0,
-        1.2,
-        Color::new(0.12, 0.11, 0.09, 1.0),
-    );
-    draw_circle(
-        player.x + 3.0,
-        player.y - 1.0,
-        1.2,
-        Color::new(0.12, 0.11, 0.09, 1.0),
-    );
-
-    if game.is_night() {
-        draw_rectangle(0.0, 0.0, width, height, Color::new(0.04, 0.07, 0.19, 0.40));
-        draw_circle(
-            player.x,
-            player.y,
-            115.0,
-            Color::new(0.96, 0.79, 0.43, 0.06),
-        );
+fn block_color(kind: u8) -> Color {
+    match kind {
+        0 => Color::from_rgba(91, 157, 76, 255),
+        1 => Color::from_rgba(125, 91, 62, 255),
+        _ => Color::from_rgba(112, 116, 124, 255),
     }
 }
 
-fn draw_ui(game: &Game, pointer: Vec2, pressed: bool) -> (Vec<Rect>, Rect, Rect) {
-    let w = screen_width();
-    let h = screen_height();
-    draw_rectangle(
-        12.0,
-        12.0,
-        (w - 24.0).min(430.0),
-        72.0,
-        Color::new(0.06, 0.10, 0.08, 0.84),
-    );
-    draw_text(
-        "FSL: REFUGIO",
-        24.0,
-        35.0,
-        20.0,
-        Color::new(0.95, 0.82, 0.53, 1.0),
-    );
-    draw_text(
-        format!(
-            "Madera {}   Piedra {}   Bayas {}",
-            game.save.wood, game.save.stone, game.save.berries
-        ),
-        24.0,
-        58.0,
-        16.0,
-        WHITE,
-    );
-    draw_text(
-        format!(
-            "VIDA {:03.0}   HAMBRE {:03.0}",
-            game.save.health, game.save.hunger
-        ),
-        24.0,
-        77.0,
-        13.0,
-        Color::new(0.90, 0.84, 0.70, 1.0),
-    );
-
-    let size = if w < 520.0 { 62.0 } else { 76.0 };
-    let gap = 8.0;
-    let x = w - size - 16.0;
-    let y = h - size - 18.0;
-    let buttons = vec![
-        Rect::new(x, y, size, size),
-        Rect::new(x - size - gap, y, size, size),
-        Rect::new(x, y - size - gap, size, size),
-        Rect::new(x - size - gap, y - size - gap, size, size),
-        Rect::new(x - size - gap, y - 2.0 * (size + gap), size, size),
-        Rect::new(x, y - 2.0 * (size + gap), size, size),
-    ];
-    let labels = [
-        if game.build_mode { "COLOCAR" } else { "USAR" },
-        "MOCHILA",
-        "BAYAS",
-        if game.selected_wall == 0 {
-            "MADERA"
-        } else {
-            "PIEDRA"
-        },
-        if game.build_mode {
-            "MODO: OBRA"
-        } else {
-            "CONSTRUIR"
-        },
-        "ATACAR",
-    ];
-    for (i, rect) in buttons.iter().enumerate() {
-        draw_button(labels[i], *rect, pressed && inside(*rect, pointer), i == 0);
-    }
-
-    let joystick = Rect::new(18.0, h - 168.0, 142.0, 142.0);
-    draw_circle(
-        joystick.x + joystick.w / 2.0,
-        joystick.y + joystick.h / 2.0,
-        57.0,
-        Color::new(0.06, 0.11, 0.09, 0.46),
-    );
-    draw_circle_lines(
-        joystick.x + joystick.w / 2.0,
-        joystick.y + joystick.h / 2.0,
-        57.0,
-        3.0,
-        Color::new(0.82, 0.76, 0.59, 0.55),
-    );
-    draw_circle(
-        joystick.x + joystick.w / 2.0,
-        joystick.y + joystick.h / 2.0,
-        9.0,
-        Color::new(0.94, 0.85, 0.61, 0.70),
-    );
-    let message_rect = Rect::new(w * 0.5 - 190.0, 95.0, 380.0, 38.0);
-    if game.message_timer > 0.0 {
-        draw_rectangle(
-            message_rect.x,
-            message_rect.y,
-            message_rect.w,
-            message_rect.h,
-            Color::new(0.07, 0.10, 0.08, 0.85),
-        );
-        let text = &game.message;
-        let dims = measure_text(text, None, 17, 1.0);
-        draw_text(
-            text,
-            message_rect.x + (message_rect.w - dims.width) / 2.0,
-            message_rect.y + 25.0,
-            17.0,
-            WHITE,
-        );
-    }
-    if !game.save_error.is_empty() {
-        draw_text(
-            format!("Error al guardar: {}", game.save_error),
-            16.0,
-            h - 8.0,
-            13.0,
-            RED,
-        );
-    }
-    if game.inventory_open {
-        let panel = Rect::new(w * 0.5 - 165.0, h * 0.5 - 130.0, 330.0, 260.0);
-        draw_rectangle(
-            panel.x,
-            panel.y,
-            panel.w,
-            panel.h,
-            Color::new(0.07, 0.10, 0.08, 0.97),
-        );
-        draw_rectangle_lines(
-            panel.x,
-            panel.y,
-            panel.w,
-            panel.h,
-            2.0,
-            Color::new(0.82, 0.72, 0.46, 0.95),
-        );
-        draw_text(
-            "MOCHILA Y FABRICACION",
-            panel.x + 18.0,
-            panel.y + 32.0,
-            20.0,
-            Color::new(0.95, 0.82, 0.53, 1.0),
-        );
-        draw_text(
-            format!(
-                "Madera: {}      Piedra: {}",
-                game.save.wood, game.save.stone
-            ),
-            panel.x + 20.0,
-            panel.y + 68.0,
-            17.0,
-            WHITE,
-        );
-        draw_text(
-            format!(
-                "Bayas: {}       Hambre: {:0.0}%",
-                game.save.berries, game.save.hunger
-            ),
-            panel.x + 20.0,
-            panel.y + 96.0,
-            17.0,
-            WHITE,
-        );
-        draw_text(
-            "Muros madera: 3 madera cada uno",
-            panel.x + 20.0,
-            panel.y + 142.0,
-            15.0,
-            LIGHTGRAY,
-        );
-        draw_text(
-            "Muros piedra: 2 piedra cada uno",
-            panel.x + 20.0,
-            panel.y + 168.0,
-            15.0,
-            LIGHTGRAY,
-        );
-        draw_text(
-            "Toca la mochila para cerrar",
-            panel.x + 20.0,
-            panel.y + 224.0,
-            15.0,
-            LIGHTGRAY,
-        );
-    }
-    (buttons, joystick, message_rect)
-}
-
-fn window_conf() -> Conf {
-    Conf {
-        window_title: "FSL: Refugio".into(),
-        window_width: 960,
-        window_height: 600,
-        window_resizable: true,
-        high_dpi: true,
-        ..Default::default()
+fn draw_world(blocks: &[Block]) {
+    for b in blocks {
+        let p = vec3(b.x as f32, b.y as f32, b.z as f32);
+        draw_cube(p, vec3(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), None, block_color(b.kind));
+        draw_cube_wires(p, vec3(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), BLACK);
     }
 }
 
-#[macroquad::main(window_conf)]
+fn nearest_block(blocks: &[Block], target: Vec3) -> Option<usize> {
+    blocks.iter().enumerate()
+        .map(|(i, b)| (i, vec3(b.x as f32, b.y as f32, b.z as f32).distance(target)))
+        .filter(|(_, d)| *d < 1.65)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(i, _)| i)
+}
+
+#[macroquad::main("TITÁN")]
 async fn main() {
-    let save_path = persistence_path();
-    let mut game = match &save_path {
-        Ok(path) => fs::read(path)
-            .ok()
-            .and_then(|bytes| Game::load(&bytes))
-            .unwrap_or_else(Game::new),
-        Err(_) => Game::new(),
-    };
-    if let Err(error) = &save_path {
-        game.save_error = error.clone();
-    }
+    let mut blocks = make_world();
+    let mut player = vec3(0.0, 5.0, 8.0);
+    let mut yaw = 0.0_f32;
+    let mut pitch = -0.28_f32;
+    let mut selected = 0_u8;
+    let mut message = String::from("Explora, rompe y construye");
+    let mut message_timer = 4.0_f32;
+
     loop {
         let dt = get_frame_time().min(0.05);
-        let w = screen_width();
-        let h = screen_height();
-        let camera = vec2(game.save.player[0], game.save.player[1]);
+        let forward = vec3(yaw.sin(), 0.0, -yaw.cos());
+        let right = vec3(yaw.cos(), 0.0, yaw.sin());
+        let mut movement = Vec3::ZERO;
+        if is_key_down(KeyCode::W) || is_key_down(KeyCode::Up) { movement += forward; }
+        if is_key_down(KeyCode::S) || is_key_down(KeyCode::Down) { movement -= forward; }
+        if is_key_down(KeyCode::D) || is_key_down(KeyCode::Right) { movement += right; }
+        if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) { movement -= right; }
+        if movement.length() > 0.0 { player += movement.normalize() * (5.0 * dt); }
+        if is_key_down(KeyCode::Space) { player.y += 4.0 * dt; }
+        if is_key_down(KeyCode::LeftShift) { player.y -= 4.0 * dt; }
+        if is_key_pressed(KeyCode::Key1) { selected = 0; }
+        if is_key_pressed(KeyCode::Key2) { selected = 1; }
+        if is_key_pressed(KeyCode::Key3) { selected = 2; }
 
-        let mut movement = vec2(0.0, 0.0);
-        if is_key_down(KeyCode::A) || is_key_down(KeyCode::Left) {
-            movement.x -= 1.0;
-        }
-        if is_key_down(KeyCode::D) || is_key_down(KeyCode::Right) {
-            movement.x += 1.0;
-        }
-        if is_key_down(KeyCode::W) || is_key_down(KeyCode::Up) {
-            movement.y -= 1.0;
-        }
-        if is_key_down(KeyCode::S) || is_key_down(KeyCode::Down) {
-            movement.y += 1.0;
-        }
+        let look = vec3(yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
+        let target = player + look * 3.0;
+        let camera = Camera3D {
+            position: player,
+            target,
+            up: vec3(0.0, 1.0, 0.0),
+            ..Default::default()
+        };
+        set_camera(&camera);
+        clear_background(Color::from_rgba(133, 190, 231, 255));
+        draw_world(&blocks);
+        draw_grid(40, 1.0, GRAY, DARKGRAY);
+        set_default_camera();
 
-        let mut pointer = vec2(mouse_position().0, mouse_position().1);
-        let mut pressed = is_mouse_button_pressed(MouseButton::Left);
-        let mut taps = Vec::new();
-        if pressed {
-            taps.push(pointer);
-        }
-        let mut joystick_vector = Vec2::ZERO;
-        for touch in touches() {
-            pointer = touch.position;
-            let is_start = touch.phase == TouchPhase::Started;
-            pressed |= is_start;
-            if is_start {
-                taps.push(touch.position);
-            }
-            if touch.position.x < 190.0 && touch.position.y > h - 205.0 {
-                let center = vec2(89.0, h - 97.0);
-                joystick_vector = (touch.position - center).clamp_length_max(1.0);
-            }
-        }
-        if joystick_vector.length_squared() > 0.0 {
-            movement = joystick_vector;
-        }
+        let sw = screen_width();
+        let sh = screen_height();
+        draw_rectangle(12.0, 12.0, 290.0, 66.0, Color::from_rgba(12, 18, 25, 190));
+        draw_text("TITÁN  |  Prototipo jugable 3D", 24.0, 38.0, 22.0, WHITE);
+        draw_text("WASD mover  |  Espacio/Shift subir-bajar  |  1-3 bloques", 24.0, 63.0, 15.0, LIGHTGRAY);
 
-        let button_size = if w < 520.0 { 62.0 } else { 76.0 };
-        let bx = w - button_size - 16.0;
-        let by = h - button_size - 18.0;
-        let gap = 8.0;
-        let action = Rect::new(bx, by, button_size, button_size);
-        let inventory = Rect::new(bx - button_size - gap, by, button_size, button_size);
-        let food = Rect::new(bx, by - button_size - gap, button_size, button_size);
-        let material = Rect::new(
-            bx - button_size - gap,
-            by - button_size - gap,
-            button_size,
-            button_size,
-        );
-        let fight = Rect::new(bx, by - 2.0 * (button_size + gap), button_size, button_size);
-        let mode = Rect::new(
-            bx - button_size - gap,
-            by - 2.0 * (button_size + gap),
-            button_size,
-            button_size,
-        );
-        let hit_action = taps.iter().any(|point| inside(action, *point));
-        let hit_inventory = taps.iter().any(|point| inside(inventory, *point));
-        let hit_food = taps.iter().any(|point| inside(food, *point));
-        let hit_material = taps.iter().any(|point| inside(material, *point));
-        let hit_mode = taps.iter().any(|point| inside(mode, *point));
-        let hit_fight = taps.iter().any(|point| inside(fight, *point));
-        if hit_inventory {
-            game.inventory_open = !game.inventory_open;
-        }
-        if !game.inventory_open {
-            let mut dirty = false;
-            if is_key_pressed(KeyCode::B) {
-                game.build_mode = !game.build_mode;
-            }
-            if is_key_pressed(KeyCode::Key1) {
-                game.selected_wall = 0;
-            }
-            if is_key_pressed(KeyCode::Key2) {
-                game.selected_wall = 1;
-            }
-            if is_key_pressed(KeyCode::E) {
-                dirty |= game.gather();
-            }
-            if is_key_pressed(KeyCode::Space) && game.attack_cooldown <= 0.0 {
-                dirty |= game.attack();
-                game.attack_cooldown = 0.35;
-            }
-            if hit_action {
-                if game.build_mode {
-                    dirty |= game.build();
-                } else {
-                    dirty |= game.gather();
+        let joystick = vec2(72.0, sh - 78.0);
+        draw_circle(joystick.x, joystick.y, 48.0, Color::from_rgba(20, 28, 38, 150));
+        draw_circle_lines(joystick.x, joystick.y, 48.0, 2.0, WHITE);
+        draw_text("MOVER", joystick.x - 25.0, joystick.y + 5.0, 15.0, WHITE);
+        let break_rect = Rect::new(sw - 148.0, sh - 108.0, 62.0, 62.0);
+        let place_rect = Rect::new(sw - 76.0, sh - 108.0, 62.0, 62.0);
+        draw_rectangle(break_rect.x, break_rect.y, break_rect.w, break_rect.h, Color::from_rgba(130, 55, 48, 220));
+        draw_rectangle(place_rect.x, place_rect.y, place_rect.w, place_rect.h, Color::from_rgba(48, 112, 70, 220));
+        draw_text("ROMPER", break_rect.x + 5.0, break_rect.y + 36.0, 14.0, WHITE);
+        draw_text("PONER", place_rect.x + 8.0, place_rect.y + 36.0, 14.0, WHITE);
+
+        if is_mouse_button_down(MouseButton::Left) {
+            let (mx, my) = mouse_position();
+            if mx < 150.0 && my > sh - 145.0 {
+                let delta = vec2(mx - joystick.x, my - joystick.y);
+                if delta.length() > 10.0 {
+                    player += (right * delta.x - forward * delta.y) * (dt * 0.055);
                 }
             }
-            if hit_food || is_key_pressed(KeyCode::F) {
-                dirty |= game.eat();
-            }
-            if hit_material {
-                game.selected_wall = 1 - game.selected_wall;
-            }
-            if hit_mode {
-                game.build_mode = !game.build_mode;
-            }
-            if hit_fight {
-                dirty |= game.attack();
-            }
-            dirty |= game.update(dt, movement);
-            if dirty {
-                match serde_json::to_vec(&game.save) {
-                    Ok(bytes) => match &save_path {
-                        Ok(path) => match fs::write(path, &bytes) {
-                            Ok(()) => game.save_error.clear(),
-                            Err(e) => game.save_error = e.to_string(),
-                        },
-                        Err(error) => game.save_error = error.clone(),
-                    },
-                    Err(e) => game.save_error = e.to_string(),
-                }
-            }
-        } else if is_key_pressed(KeyCode::Escape) {
-            game.inventory_open = false;
         }
+        if is_mouse_button_pressed(MouseButton::Left) {
+            let (mx, my) = mouse_position();
+            if break_rect.contains(vec2(mx, my)) {
+                if let Some(i) = nearest_block(&blocks, target) {
+                    blocks.remove(i);
+                    message = "Bloque eliminado".to_string();
+                }
+            } else if place_rect.contains(vec2(mx, my)) {
+                let place_at = target.round();
+                let bx = place_at.x as i32;
+                let by = place_at.y as i32;
+                let bz = place_at.z as i32;
+                if !blocks.iter().any(|b| b.x == bx && b.y == by && b.z == bz) {
+                    blocks.push(Block { x: bx, y: by, z: bz, kind: selected });
+                    message = "Bloque colocado".to_string();
+                }
+            } else if mx > 150.0 && my < sh - 120.0 {
+                yaw += 0.08;
+            }
+        }
+        if is_mouse_button_pressed(MouseButton::Right) {
+            if let Some(i) = nearest_block(&blocks, target) { blocks.remove(i); }
+        }
+        if is_key_pressed(KeyCode::Q) { yaw -= 0.12; }
+        if is_key_pressed(KeyCode::E) { yaw += 0.12; }
+        if is_key_pressed(KeyCode::R) { pitch = (pitch + 0.08).clamp(-1.2, 1.2); }
+        if is_key_pressed(KeyCode::F) { pitch = (pitch - 0.08).clamp(-1.2, 1.2); }
 
-        clear_background(Color::new(0.28, 0.43, 0.25, 1.0));
-        draw_scene(&game, camera);
-        draw_ui(&game, pointer, pressed);
+        let palette = [GREEN, BROWN, GRAY];
+        draw_circle(sw - 110.0, 36.0, 12.0, palette[selected as usize]);
+        draw_text("Bloque", sw - 94.0, 42.0, 18.0, WHITE);
+        message_timer -= dt;
+        if message_timer <= 0.0 { message = "Toca ROMPER o PONER para editar el mundo".to_string(); }
+        draw_text(&message, 24.0, sh - 18.0, 18.0, WHITE);
+        if is_mouse_button_pressed(MouseButton::Left) { message_timer = 2.0; }
         next_frame().await;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn generated_map_has_resources_and_safe_spawn() {
-        let game = Game::new();
-        assert_eq!(game.save.cells.len(), MAP_SIZE * MAP_SIZE);
-        assert!(!game.blocked(vec2(game.save.player[0], game.save.player[1])));
-        assert!(game
-            .save
-            .cells
-            .iter()
-            .any(|cell| cell.resource == Some(Resource::Tree)));
-        assert!(game
-            .save
-            .cells
-            .iter()
-            .any(|cell| cell.resource == Some(Resource::Rock)));
-    }
-
-    #[test]
-    fn gathering_consumes_node_and_grants_materials() {
-        let mut game = Game::new();
-        let (x, y) = Game::tile_at(vec2(game.save.player[0], game.save.player[1]));
-        let i = Game::index(x + 1, y).unwrap();
-        game.save.cells[i].resource = Some(Resource::Tree);
-        game.save.cells[i].depleted = false;
-        assert!(game.gather());
-        assert_eq!(game.save.wood, 4);
-        assert!(game.save.cells[i].depleted);
-        assert!(!game.gather());
-    }
-
-    #[test]
-    fn walls_require_materials_and_block_movement() {
-        let mut game = Game::new();
-        assert!(!game.build());
-        game.save.wood = 3;
-        assert!(game.build());
-        assert_eq!(game.save.wood, 0);
-        assert!(game.wall_at(33, 32));
-        assert!(game.blocked(vec2(33.5 * TILE, 32.5 * TILE)));
-    }
-
-    #[test]
-    fn save_round_trip_preserves_world_and_inventory() {
-        let mut game = Game::new();
-        game.save.wood = 17;
-        game.save.player = [240.0, 480.0];
-        let bytes = serde_json::to_vec(&game.save).unwrap();
-        let loaded = Game::load(&bytes).unwrap();
-        assert_eq!(loaded.save.wood, 17);
-        assert_eq!(loaded.save.player, [240.0, 480.0]);
     }
 }

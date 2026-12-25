@@ -1,44 +1,26 @@
-# FSL: Refugio
+# TITÁN
 
-Un juego original de supervivencia y construccion en 2D, hecho con Rust y
-Macroquad para escritorio y Android. No utiliza codigo, recursos ni marcas de
-Hytale.
+TITÁN es un sandbox 3D original para Android, desarrollado desde cero y separado de Minefade. Su objetivo es evolucionar hacia un juego completo de exploración, supervivencia y construcción.
 
-## Jugar en escritorio
+## Estado actual
+
+Esta primera base contiene un prototipo 3D ejecutable: terreno determinista de bloques, cámara en primera persona, movimiento, selección de bloques y controles táctiles en pantalla para romper/colocar. **No representa todavía el juego completo**: guardado, inventario, crafting, biomas, entidades, multijugador, mods y optimización avanzada están planificados para fases posteriores.
+
+## Ejecutar en escritorio
 
 ```sh
 cargo run --release
 ```
 
-WASD o flechas para moverte; E para recoger recursos cercanos; B para activar
-el modo construccion; 1 y 2 para elegir muros de madera o piedra; clic para
-colocar. F consume una baya y Espacio ataca a criaturas cercanas. Los botones
-en pantalla tambien se pueden pulsar con raton.
-
-## Controles tactiles
-
-Usa el joystick virtual de la esquina inferior izquierda. Los botones de la
-derecha sirven para recoger, abrir la mochila, comer, elegir material, alternar
-el modo construccion y atacar.
+Controles: WASD/flechas para moverse; Espacio/Shift para subir y bajar; Q/E para girar; R/F para inclinar la cámara; 1-3 para seleccionar bloque; clic derecho para romper. En pantalla hay controles táctiles de movimiento, romper y colocar.
 
 ## Android
 
-Se necesita Rust con el target `aarch64-linux-android`, Android SDK/NDK y
-`cargo-apk`. Configuracion inicial:
+El workflow de GitHub Actions compila el APK para ARM64 y publica el archivo como artefacto de la ejecución. Requiere Android SDK/NDK y el target Rust Android, instalados automáticamente por CI.
 
-```sh
-rustup target add aarch64-linux-android
-cargo install cargo-apk
-cargo apk build --release --target aarch64-linux-android
-```
+## Principios del proyecto
 
-El APK se genera en `target/release/apk/fsl-refugio.apk`.
-
-## Caracteristicas
-
-- Mundo de bosque generado de forma determinista con claros, agua y recursos.
-- Recoleccion de madera, piedra y bayas; salud, hambre y ciclo de dia/noche.
-- Fabricacion y colocacion de muros de madera/piedra, con colisiones.
-- Criaturas nocturnas que persiguen al jugador y pueden ser repelidas.
-- Guardado local automatico al recoger, construir y recibir dano.
-- Interfaz adaptable, joystick virtual y botones tactiles.
+- Proyecto independiente; no reutiliza código ni sistemas de Minefade.
+- Una sola implementación activa del generador de terreno.
+- Sistemas sustituidos solo después de pruebas.
+- No declarar una fase terminada sin compilación y pruebas verificables.

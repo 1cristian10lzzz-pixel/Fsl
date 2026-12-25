@@ -1,2 +1,5 @@
 /target/
-/refugio-save.json
+*.apk
+*.aab
+.idea/
+.vscode/
