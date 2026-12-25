@@ -205,9 +205,9 @@ async fn main() {
         if is_mouse_button_down(MouseButton::Left) {
             let (mx, my) = mouse_position();
             if mx > 150.0 && my < sh - 120.0 {
-                let delta = mouse_delta();
-                yaw += delta.x * 0.006;
-                pitch = (pitch - delta.y * 0.006).clamp(-1.2, 1.2);
+                let delta = mouse_delta_position();
+                yaw -= delta.x * screen_width() * 0.003;
+                pitch = (pitch + delta.y * screen_height() * 0.003).clamp(-1.2, 1.2);
             }
         }
         if is_mouse_button_pressed(MouseButton::Right) {
