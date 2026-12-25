@@ -55,6 +55,15 @@ jobs:
           test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ar"
           test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ranlib"
           test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ld"
+          # Rust's Android stdlib links -lunwind. NDK stores this archive
+          # inside Clang's runtime tree rather than the Android sysroot.
+          LIBUNWIND="$(find "$NDK/toolchains/llvm/prebuilt/linux-x86_64" -type f -path '*/lib/linux/aarch64/libunwind.a' -print -quit)"
+          test -n "$LIBUNWIND"
+          SYSROOT_API_LIB="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/23"
+          mkdir -p "$SYSROOT_API_LIB"
+          ln -sf "$LIBUNWIND" "$SYSROOT_API_LIB/libunwind.a"
+          test -s "$SYSROOT_API_LIB/libunwind.a"
+          echo "NDK_LIBUNWIND=$LIBUNWIND" >> "$GITHUB_ENV"
       - name: Generate dependency lockfile
         run: cargo generate-lockfile
       - name: Downgrade lockfile format for cargo-quad-apk
