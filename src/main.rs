@@ -1,8 +1,9 @@
 use macroquad::prelude::*;
-use std::collections::HashSet;
+use std::collections::HashMap;
 mod mesh;
 mod physics;
 mod raycast;
+mod render;
 mod save;
 mod world;
 
@@ -59,19 +60,36 @@ fn block_color(kind: u8) -> Color {
     }
 }
 
-fn draw_world(blocks: &[Block]) {
-    for b in blocks {
-        let p = vec3(b.x as f32, b.y as f32, b.z as f32);
-        draw_cube(p, vec3(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), None, block_color(b.kind));
-        draw_cube_wires(p, vec3(BLOCK_SIZE, BLOCK_SIZE, BLOCK_SIZE), BLACK);
+fn block_id_from_kind(kind: u8) -> world::BlockId {
+    match kind {
+        0 => world::BlockId::Grass,
+        1 => world::BlockId::Dirt,
+        2 => world::BlockId::Stone,
+        _ => world::BlockId::Sand,
     }
+}
+
+fn build_world_meshes(
+    blocks: &HashMap<(i32, i32, i32), world::BlockId>,
+) -> Vec<macroquad::models::Mesh> {
+    let mut meshes = Vec::new();
+    for chunk_z in -1..=0 {
+        for chunk_x in -1..=0 {
+            let mut chunk_meshes = render::build_chunk_render_batches(chunk_x, chunk_z, |x, y, z| {
+                blocks.get(&(x, y, z)).copied().unwrap_or(world::BlockId::Air)
+            });
+            meshes.append(&mut chunk_meshes);
+        }
+    }
+    meshes
 }
 
 
 #[macroquad::main("TITÁN")]
 async fn main() {
     let mut blocks = make_world();
-    let mut solid_blocks: HashSet<(i32, i32, i32)> = blocks.iter().map(|b| (b.x, b.y, b.z)).collect();
+    let mut block_map: HashMap<(i32, i32, i32), world::BlockId> = blocks.iter().map(|b| ((b.x, b.y, b.z), block_id_from_kind(b.kind))).collect();
+    let mut render_meshes = build_world_meshes(&block_map);
     let mut player = vec3(0.0, 12.0, 8.0);
     let mut vertical_velocity = 0.0_f32;
     let mut grounded = false;
@@ -97,7 +115,7 @@ async fn main() {
             player.to_array(),
             [horizontal.x, vertical_velocity, horizontal.z],
             dt,
-            |x, y, z| solid_blocks.contains(&(x, y, z)),
+            |x, y, z| block_map.contains_key(&(x, y, z)),
         );
         player = vec3(motion.position[0], motion.position[1], motion.position[2]);
         vertical_velocity = motion.velocity[1];
@@ -123,7 +141,7 @@ async fn main() {
         };
         set_camera(&camera);
         clear_background(Color::from_rgba(133, 190, 231, 255));
-        draw_world(&blocks);
+        for mesh in &render_meshes { macroquad::models::draw_mesh(mesh); }
         draw_grid(40, 1.0, GRAY, DARKGRAY);
         set_default_camera();
 
@@ -166,7 +184,8 @@ async fn main() {
                 if let Some(hit) = ray_hit {
                     if let Some(i) = blocks.iter().position(|b| [b.x, b.y, b.z] == hit.block) {
                         let removed = blocks.remove(i);
-                        solid_blocks.remove(&(removed.x, removed.y, removed.z));
+                        block_map.remove(&(removed.x, removed.y, removed.z));
+                        render_meshes = build_world_meshes(&block_map);
                         message = "Bloque eliminado".to_string();
                     }
                 }
@@ -175,7 +194,8 @@ async fn main() {
                     let [bx, by, bz] = hit.previous;
                     if !solid_blocks.contains(&(bx, by, bz)) {
                         blocks.push(Block { x: bx, y: by, z: bz, kind: selected });
-                        solid_blocks.insert((bx, by, bz));
+                        block_map.insert((bx, by, bz), block_id_from_kind(selected));
+                        render_meshes = build_world_meshes(&block_map);
                         message = "Bloque colocado".to_string();
                     }
                 }
@@ -187,7 +207,8 @@ async fn main() {
             if let Some(hit) = ray_hit {
                 if let Some(i) = blocks.iter().position(|b| [b.x, b.y, b.z] == hit.block) {
                     let removed = blocks.remove(i);
-                    solid_blocks.remove(&(removed.x, removed.y, removed.z));
+                    block_map.remove(&(removed.x, removed.y, removed.z));
+                    render_meshes = build_world_meshes(&block_map);
                 }
             }
         }
