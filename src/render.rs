@@ -122,4 +122,17 @@ mod tests {
         let vertex_count: usize = batches.iter().map(|batch| batch.vertices.len()).sum();
         assert_eq!(vertex_count, 20);
     }
+
+    #[test]
+    fn chunk_vertices_are_offset_to_world_space() {
+        let batches = build_chunk_render_batches(-1, 1, |x, y, z| {
+            if [x, y, z] == [-16, 0, 16] { BlockId::Stone } else { BlockId::Air }
+        });
+        let min_x = batches.iter().flat_map(|batch| batch.vertices.iter())
+            .map(|vertex| vertex.position.x).fold(f32::INFINITY, f32::min);
+        let max_z = batches.iter().flat_map(|batch| batch.vertices.iter())
+            .map(|vertex| vertex.position.z).fold(f32::NEG_INFINITY, f32::max);
+        assert_eq!(min_x, -16.0);
+        assert_eq!(max_z, 17.0);
+    }
 }
