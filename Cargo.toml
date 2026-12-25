@@ -8,10 +8,10 @@ publish = false
 macroquad = "0.4.14"
 
 [package.metadata.android]
-package = "com.titan.sandbox"
+package_name = "com.titan.sandbox"
 label = "TITÁN"
 fullscreen = true
-
-[package.metadata.android.sdk]
-min_sdk_version = 23
+android_version = 35
 target_sdk_version = 35
+min_sdk_version = 23
+build_targets = ["aarch64-linux-android"]
