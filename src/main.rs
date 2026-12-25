@@ -8,6 +8,7 @@ mod save;
 mod world;
 
 const WORLD_RADIUS: i32 = 12;
+const WORLD_SEED: u64 = 0x5449_5441_4E;
 
 #[derive(Clone, Copy)]
 struct Block { x: i32, y: i32, z: i32, kind: u8 }
@@ -19,7 +20,7 @@ fn make_world() -> Vec<Block> {
     for chunk_z in -1..=0 {
         for chunk_x in -1..=0 {
             let chunk = world::generate_chunk(
-                0x5449_5441_4E,
+                WORLD_SEED,
                 world::ChunkPos { x: chunk_x, z: chunk_z },
             );
             for z in 0..world::CHUNK_SIZE {
@@ -81,11 +82,12 @@ async fn main() {
     let mut blocks = make_world();
     let mut block_map: HashMap<(i32, i32, i32), world::BlockId> = blocks.iter().map(|b| ((b.x, b.y, b.z), block_id_from_kind(b.kind))).collect();
     let mut render_meshes = build_world_meshes(&block_map);
-    let mut player = vec3(0.0, 12.0, 8.0);
+    let spawn_y = (world::terrain_height(WORLD_SEED, 0, 8) + 1) as f32;
+    let mut player = vec3(0.0, spawn_y, 8.0);
     let mut vertical_velocity = 0.0_f32;
     let mut grounded = false;
     let mut yaw = 0.0_f32;
-    let mut pitch = -0.28_f32;
+    let mut pitch = -0.45_f32;
     let mut selected = 0_u8;
     let mut message = String::from("Explora, rompe y construye");
     let mut message_timer = 4.0_f32;
