@@ -88,7 +88,14 @@ pub fn build_chunk_render_batches(
     let mesh = build_greedy_mesh(|x, y, z| {
         world_block_at(chunk_x * 16 + x, y, chunk_z * 16 + z)
     });
-    build_render_batches(&mesh)
+    let mut batches = build_render_batches(&mesh);
+    for batch in &mut batches {
+        for vertex in &mut batch.vertices {
+            vertex.position.x += (chunk_x * 16) as f32;
+            vertex.position.z += (chunk_z * 16) as f32;
+        }
+    }
+    batches
 }
 
 #[cfg(test)]
