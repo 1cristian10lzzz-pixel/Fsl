@@ -82,7 +82,7 @@ async fn main() {
     let mut blocks = make_world();
     let mut block_map: HashMap<(i32, i32, i32), world::BlockId> = blocks.iter().map(|b| ((b.x, b.y, b.z), block_id_from_kind(b.kind))).collect();
     let mut render_meshes = build_world_meshes(&block_map);
-    let spawn_y = (world::terrain_height(WORLD_SEED, 0, 8) + 1) as f32;
+    let spawn_y = (world::terrain_height(WORLD_SEED, 0, 8).clamp(1, world::WORLD_HEIGHT as i32 - 2) + 1) as f32;
     let mut player = vec3(0.0, spawn_y, 8.0);
     let mut vertical_velocity = 0.0_f32;
     let mut grounded = false;
