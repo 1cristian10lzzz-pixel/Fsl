@@ -46,7 +46,7 @@ jobs:
         run: cargo check --locked
       - name: Run Rust tests
         run: cargo test --locked
-      - name: Install cargo-apk
+      - name: Install Macroquad APK packager
         run: cargo install cargo-quad-apk --locked
       - name: Build release APK
         run: cargo quad-apk build --release --target aarch64-linux-android
@@ -65,18 +65,7 @@ jobs:
           "$BUILD_TOOLS/aapt" dump badging dist/TITAN-arm64.apk | tee dist/APK-METADATA.txt
           grep -q "package: name='com.titan.sandbox'" dist/APK-METADATA.txt
           grep -q "^launchable-activity:" dist/APK-METADATA.txt
-          unzip -Z1 dist/TITAN-arm64.apk | grep -q '^lib/arm64-v8a/.*\.so
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TITAN-Android-ARM64-APK
-          path: |
-            dist/TITAN-arm64.apk
-            dist/SHA256SUMS.txt
-            dist/APK-METADATA.txt
-          if-no-files-found: error
-          retention-days: 30
-
+          unzip -Z1 dist/TITAN-arm64.apk | grep -q '^lib/arm64-v8a/.*\.so$'
           sha256sum dist/TITAN-arm64.apk | tee dist/SHA256SUMS.txt
           echo "path=dist/TITAN-arm64.apk" >> "$GITHUB_OUTPUT"
       - name: Upload installable APK
@@ -86,5 +75,6 @@ jobs:
           path: |
             dist/TITAN-arm64.apk
             dist/SHA256SUMS.txt
+            dist/APK-METADATA.txt
           if-no-files-found: error
           retention-days: 30
