@@ -8,7 +8,6 @@ mod save;
 mod world;
 
 const WORLD_RADIUS: i32 = 12;
-const BLOCK_SIZE: f32 = 1.0;
 
 #[derive(Clone, Copy)]
 struct Block { x: i32, y: i32, z: i32, kind: u8 }
@@ -50,14 +49,6 @@ fn make_world() -> Vec<Block> {
         }
     }
     blocks
-}
-
-fn block_color(kind: u8) -> Color {
-    match kind {
-        0 => Color::from_rgba(91, 157, 76, 255),
-        1 => Color::from_rgba(125, 91, 62, 255),
-        _ => Color::from_rgba(112, 116, 124, 255),
-    }
 }
 
 fn block_id_from_kind(kind: u8) -> world::BlockId {
@@ -172,7 +163,7 @@ async fn main() {
                         player.to_array(),
                         [touch.x, 0.0, touch.z],
                         dt,
-                        |x, y, z| solid_blocks.contains(&(x, y, z)),
+                        |x, y, z| block_map.contains_key(&(x, y, z)),
                     );
                     player = vec3(moved.position[0], moved.position[1], moved.position[2]);
                 }
