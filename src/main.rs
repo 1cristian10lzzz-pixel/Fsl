@@ -1,6 +1,7 @@
 use macroquad::prelude::*;
 use std::collections::HashSet;
 mod physics;
+mod raycast;
 mod world;
 
 const WORLD_RADIUS: i32 = 12;
@@ -64,13 +65,6 @@ fn draw_world(blocks: &[Block]) {
     }
 }
 
-fn nearest_block(blocks: &[Block], target: Vec3) -> Option<usize> {
-    blocks.iter().enumerate()
-        .map(|(i, b)| (i, vec3(b.x as f32, b.y as f32, b.z as f32).distance(target)))
-        .filter(|(_, d)| *d < 1.65)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(i, _)| i)
-}
 
 #[macroquad::main("TITÁN")]
 async fn main() {
@@ -113,6 +107,12 @@ async fn main() {
         let look = vec3(yaw.sin() * pitch.cos(), pitch.sin(), -yaw.cos() * pitch.cos());
         let camera_position = player + vec3(0.0, 1.62, 0.0);
         let target = camera_position + look * 3.0;
+        let ray_hit = raycast::cast_voxels(
+            camera_position.to_array(),
+            look.to_array(),
+            6.0,
+            |x, y, z| solid_blocks.contains(&(x, y, z)),
+        );
         let camera = Camera3D {
             position: camera_position,
             target,
@@ -161,29 +161,32 @@ async fn main() {
         if is_mouse_button_pressed(MouseButton::Left) {
             let (mx, my) = mouse_position();
             if break_rect.contains(vec2(mx, my)) {
-                if let Some(i) = nearest_block(&blocks, target) {
-                    let removed = blocks.remove(i);
-                    solid_blocks.remove(&(removed.x, removed.y, removed.z));
-                    message = "Bloque eliminado".to_string();
+                if let Some(hit) = ray_hit {
+                    if let Some(i) = blocks.iter().position(|b| [b.x, b.y, b.z] == hit.block) {
+                        let removed = blocks.remove(i);
+                        solid_blocks.remove(&(removed.x, removed.y, removed.z));
+                        message = "Bloque eliminado".to_string();
+                    }
                 }
             } else if place_rect.contains(vec2(mx, my)) {
-                let place_at = target.round();
-                let bx = place_at.x as i32;
-                let by = place_at.y as i32;
-                let bz = place_at.z as i32;
-                if !blocks.iter().any(|b| b.x == bx && b.y == by && b.z == bz) {
-                    blocks.push(Block { x: bx, y: by, z: bz, kind: selected });
-                    solid_blocks.insert((bx, by, bz));
-                    message = "Bloque colocado".to_string();
+                if let Some(hit) = ray_hit {
+                    let [bx, by, bz] = hit.previous;
+                    if !solid_blocks.contains(&(bx, by, bz)) {
+                        blocks.push(Block { x: bx, y: by, z: bz, kind: selected });
+                        solid_blocks.insert((bx, by, bz));
+                        message = "Bloque colocado".to_string();
+                    }
                 }
             } else if mx > 150.0 && my < sh - 120.0 {
                 yaw += 0.08;
             }
         }
         if is_mouse_button_pressed(MouseButton::Right) {
-            if let Some(i) = nearest_block(&blocks, target) {
-                let removed = blocks.remove(i);
-                solid_blocks.remove(&(removed.x, removed.y, removed.z));
+            if let Some(hit) = ray_hit {
+                if let Some(i) = blocks.iter().position(|b| [b.x, b.y, b.z] == hit.block) {
+                    let removed = blocks.remove(i);
+                    solid_blocks.remove(&(removed.x, removed.y, removed.z));
+                }
             }
         }
         if is_key_pressed(KeyCode::Q) { yaw -= 0.12; }
