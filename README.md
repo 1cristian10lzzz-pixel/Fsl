@@ -1,10 +1,25 @@
 # TITÁN
 
-TITÁN es un sandbox 3D original para Android, centrado en exploración, supervivencia y construcción. El código de Minefade 1.0 entregado por el usuario se usa como referencia técnica para establecer una barra de calidad más alta; TITÁN mantiene su propio producto, paquete, datos y evolución.
+TITÁN es un sandbox 3D original para Android, centrado en exploración, supervivencia y construcción. Minefade se utiliza como referencia técnica y banco de comparación; TITÁN mantiene su propio código, paquete, formato de mundo y evolución.
 
 ## Estado real
 
-La rama contiene actualmente un prototipo 3D inicial en Rust. Aún no es un juego completo. Faltan, entre otros, chunks persistentes, renderer de mallas, colisiones, inventario, crafting, supervivencia, biomas completos, entidades, IA, guardado, multijugador y mods.
+TITÁN sigue en desarrollo y todavía no es un juego completo.
+
+### Implementado en el núcleo actual
+- Terreno determinista con ruido suave de varias escalas y semilla estable.
+- Chunks de 16 × 64 × 16 con almacenamiento tipado de bloques y revisión de edición.
+- Movimiento del jugador con gravedad, salto y colisión AABB por ejes con subpasos.
+- Raycasting voxel DDA para identificar el primer bloque y la cara correcta al romper o colocar.
+- Pruebas unitarias para límites de chunks, revisiones, continuidad del terreno, colisiones y raycasting.
+
+### Pendiente importante
+- Renderizador de mallas por chunk con culling y greedy meshing; el prototipo aún dibuja cubos individuales.
+- Streaming asíncrono, caché de chunks y límites de memoria.
+- Guardado versionado, durable y compatible con futuras versiones.
+- Biomas, cuevas, agua, estructuras, vegetación, minerales y clima.
+- Inventario, recetas, supervivencia, entidades, IA, animaciones, audio, mods y multijugador.
+- UI táctil completa, optimización de GPU/CPU y pruebas de instalación e inicio en dispositivos Android reales.
 
 ## Compilar
 
@@ -16,12 +31,14 @@ cargo run --release
 
 ## Android
 
-GitHub Actions configura JDK 17, Rust, Android SDK/NDK y cargo-apk; valida el crate y sus tests antes de generar el APK ARM64. El APK solo se considerará entregable después de verificar su compilación, firma, instalación e inicio en Android.
+El flujo CI prepara JDK 17, Rust, Android SDK/NDK y el empaquetador específico de Macroquad. El APK solo se considera entregable cuando el build genera un archivo válido y se verifican su firma, ABI, instalación e inicio.
 
-## Reglas
+## Reglas de ingeniería
 
-- Minefade es referencia técnica, no un permiso para copiar módulos sin revisar su contrato y dependencias.
 - Una sola implementación activa del generador de terreno.
-- No retirar ni sustituir sistemas funcionales sin pruebas de equivalencia.
+- No cambiar IDs de bloques ni contratos de guardado una vez publicados sin migración explícita.
+- No retirar sistemas funcionales hasta verificar sus sustitutos.
+- Las ediciones del jugador deben sobrevivir a guardados, recargas y regeneración de chunks.
+- Ninguna malla obsoleta puede reemplazar una revisión más reciente del chunk.
 - No declarar funciones completas por existir código: deben compilarse y probarse.
 - No presentar un APK vacío, roto o no verificado como entrega final.
