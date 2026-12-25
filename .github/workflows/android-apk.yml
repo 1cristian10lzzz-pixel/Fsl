@@ -47,9 +47,9 @@ jobs:
       - name: Run Rust tests
         run: cargo test --locked
       - name: Install cargo-apk
-        run: cargo install cargo-apk --locked
+        run: cargo install cargo-quad-apk --locked
       - name: Build release APK
-        run: cargo apk build --release --target aarch64-linux-android
+        run: cargo quad-apk build --release --target aarch64-linux-android
       - name: Locate and verify APK
         id: apk
         shell: bash
