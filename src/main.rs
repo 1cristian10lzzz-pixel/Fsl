@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+mod world;
 
 const WORLD_RADIUS: i32 = 12;
 const BLOCK_SIZE: f32 = 1.0;
@@ -6,20 +7,39 @@ const BLOCK_SIZE: f32 = 1.0;
 #[derive(Clone, Copy)]
 struct Block { x: i32, y: i32, z: i32, kind: u8 }
 
-fn terrain_height(x: i32, z: i32) -> i32 {
-    let a = ((x as f32 * 0.19).sin() * 2.2) as i32;
-    let b = ((z as f32 * 0.16).cos() * 1.8) as i32;
-    (a + b).clamp(-2, 3)
-}
-
 fn make_world() -> Vec<Block> {
     let mut blocks = Vec::new();
-    for x in -WORLD_RADIUS..=WORLD_RADIUS {
-        for z in -WORLD_RADIUS..=WORLD_RADIUS {
-            let h = terrain_height(x, z);
-            for y in -3..=h {
-                let kind = if y == h { 0 } else if y >= h - 2 { 1 } else { 2 };
-                blocks.push(Block { x, y, z, kind });
+    // The visible prototype is now populated by the same deterministic chunk
+    // generator that the persistent world system will use.
+    for chunk_z in -1..=0 {
+        for chunk_x in -1..=0 {
+            let chunk = world::generate_chunk(
+                0x5449_5441_4E,
+                world::ChunkPos { x: chunk_x, z: chunk_z },
+            );
+            for z in 0..world::CHUNK_SIZE {
+                for x in 0..world::CHUNK_SIZE {
+                    let world_x = chunk_x * world::CHUNK_SIZE as i32 + x as i32;
+                    let world_z = chunk_z * world::CHUNK_SIZE as i32 + z as i32;
+                    if world_x.abs() > WORLD_RADIUS || world_z.abs() > WORLD_RADIUS {
+                        continue;
+                    }
+                    for y in 0..world::WORLD_HEIGHT {
+                        let kind = match chunk.get(x, y, z) {
+                            world::BlockId::Air | world::BlockId::Water => continue,
+                            world::BlockId::Grass => 0,
+                            world::BlockId::Dirt => 1,
+                            world::BlockId::Stone => 2,
+                            world::BlockId::Sand => 3,
+                        };
+                        blocks.push(Block {
+                            x: world_x,
+                            y: y as i32,
+                            z: world_z,
+                            kind,
+                        });
+                    }
+                }
             }
         }
     }
