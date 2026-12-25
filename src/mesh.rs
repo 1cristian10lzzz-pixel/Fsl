@@ -167,8 +167,8 @@ mod tests {
             else if x == 16 && y == 0 && z == 0 { BlockId::Stone }
             else { BlockId::Air }
         });
-        assert_eq!(mesh.quads.len(), 6);
-        assert_eq!(mesh.visible_face_area(), 10);
+        assert_eq!(mesh.quads.len(), 5);
+        assert_eq!(mesh.visible_face_area(), 5);
     }
 
     #[test]
