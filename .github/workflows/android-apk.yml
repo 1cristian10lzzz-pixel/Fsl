@@ -61,7 +61,8 @@ jobs:
         run: |
           cargo +1.95.0 install --locked \
             --git https://github.com/hoklims/cargo-quad-apk \
-            --rev bdb61325ce1aecf09ed8969690f53c86c846c118
+            --rev bdb61325ce1aecf09ed8969690f53c86c846c118 \
+            --package cargo-quad-apk
 
       - name: Build release APK
         run: cargo +1.95.0 quad-apk build --release
