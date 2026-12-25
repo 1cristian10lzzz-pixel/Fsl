@@ -76,5 +76,6 @@ jobs:
             dist/TITAN-arm64.apk
             dist/SHA256SUMS.txt
             dist/APK-METADATA.txt
+            dist/APK-CONTENTS.txt
           if-no-files-found: error
           retention-days: 30
