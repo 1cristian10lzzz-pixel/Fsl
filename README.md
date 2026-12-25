@@ -11,12 +11,14 @@ TITÁN sigue en desarrollo y todavía no es un juego completo.
 - Chunks de 16 × 64 × 16 con almacenamiento tipado de bloques y revisión de edición.
 - Movimiento del jugador con gravedad, salto y colisión AABB por ejes con subpasos.
 - Raycasting voxel DDA para identificar el primer bloque y la cara correcta al romper o colocar.
-- Pruebas unitarias para límites de chunks, revisiones, continuidad del terreno, colisiones y raycasting.
+- Greedy mesher CPU que fusiona caras, elimina superficies internas y permite consultar bloques vecinos para evitar costuras.
+- Formato binario de mundo versionado con checksum y escritura atómica; recuperación/gestión de mundos aún pendiente.
+- Pruebas unitarias para chunks, revisiones, continuidad, colisiones, raycasting, meshing y corrupción de guardados.
 
 ### Pendiente importante
-- Renderizador de mallas por chunk con culling y greedy meshing; el prototipo aún dibuja cubos individuales.
+- Integración del greedy mesher con el renderizador GPU y sustitución del dibujado de cubos individuales.
 - Streaming asíncrono, caché de chunks y límites de memoria.
-- Guardado versionado, durable y compatible con futuras versiones.
+- Integración del guardado con mundos activos, autosave, recuperación y migraciones compatibles.
 - Biomas, cuevas, agua, estructuras, vegetación, minerales y clima.
 - Inventario, recetas, supervivencia, entidades, IA, animaciones, audio, mods y multijugador.
 - UI táctil completa, optimización de GPU/CPU y pruebas de instalación e inicio en dispositivos Android reales.
