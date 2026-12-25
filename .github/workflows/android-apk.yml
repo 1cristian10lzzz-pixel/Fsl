@@ -42,16 +42,19 @@ jobs:
           test -d "$NDK"
           test -x "$TOOLCHAIN_BIN/llvm-ar"
           test -x "$TOOLCHAIN_BIN/llvm-ranlib"
-          # NDK r27 ships the LLVM tools but not the target-prefixed aliases
+          test -x "$TOOLCHAIN_BIN/ld.lld"
+          # NDK r27 ships LLVM tools but not all target-prefixed aliases
           # expected by the older cargo-quad-apk Android build helper.
           ln -sf llvm-ar "$TOOLCHAIN_BIN/aarch64-linux-android-ar"
           ln -sf llvm-ranlib "$TOOLCHAIN_BIN/aarch64-linux-android-ranlib"
           ln -sf llvm-strip "$TOOLCHAIN_BIN/aarch64-linux-android-strip"
+          ln -sf ld.lld "$TOOLCHAIN_BIN/aarch64-linux-android-ld"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
           echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
           echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
           test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ar"
           test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ranlib"
+          test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ld"
       - name: Generate dependency lockfile
         run: cargo generate-lockfile
       - name: Downgrade lockfile format for cargo-quad-apk
