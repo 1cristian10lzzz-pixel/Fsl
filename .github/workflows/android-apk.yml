@@ -16,82 +16,56 @@ jobs:
   android-apk:
     name: Build and verify TITAN ARM64 APK
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
-      - name: Install Rust and Android target
-        uses: dtolnay/rust-toolchain@stable
+
+      # cargo-quad-apk embeds Cargo's internal API. Keep its exact Cargo
+      # library version (0.95) matched to Rust/Cargo 1.95.
+      - name: Install Rust 1.95 and Android target
+        uses: dtolnay/rust-toolchain@1.95.0
         with:
           targets: aarch64-linux-android
+
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018
+          packages: platform-tools platforms;android-35 build-tools;35.0.0 ndk;28.2.13676358
+
       - name: Configure Android NDK
         shell: bash
         run: |
           set -euo pipefail
-          NDK="$ANDROID_HOME/ndk/27.2.12479018"
-          TOOLCHAIN_BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          NDK="$ANDROID_HOME/ndk/28.2.13676358"
           test -d "$NDK"
-          test -x "$TOOLCHAIN_BIN/llvm-ar"
-          test -x "$TOOLCHAIN_BIN/llvm-ranlib"
-          test -x "$TOOLCHAIN_BIN/llvm-readelf"
-          test -x "$TOOLCHAIN_BIN/ld.lld"
-          # NDK r27 ships LLVM tools but not all target-prefixed aliases
-          # expected by the older cargo-quad-apk Android build helper.
-          ln -sf llvm-ar "$TOOLCHAIN_BIN/aarch64-linux-android-ar"
-          ln -sf llvm-ranlib "$TOOLCHAIN_BIN/aarch64-linux-android-ranlib"
-          ln -sf llvm-strip "$TOOLCHAIN_BIN/aarch64-linux-android-strip"
-          ln -sf llvm-readelf "$TOOLCHAIN_BIN/aarch64-linux-android-readelf"
-          ln -sf ld.lld "$TOOLCHAIN_BIN/aarch64-linux-android-ld"
           echo "ANDROID_NDK_HOME=$NDK" >> "$GITHUB_ENV"
           echo "NDK_HOME=$NDK" >> "$GITHUB_ENV"
-          echo "$TOOLCHAIN_BIN" >> "$GITHUB_PATH"
-          test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ar"
-          test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ranlib"
-          test -x "$TOOLCHAIN_BIN/aarch64-linux-android-readelf"
-          test -x "$TOOLCHAIN_BIN/aarch64-linux-android-ld"
-          # Rust's Android stdlib links -lunwind. NDK stores this archive
-          # inside Clang's runtime tree rather than the Android sysroot.
-          LIBUNWIND="$(find "$NDK/toolchains/llvm/prebuilt/linux-x86_64" -type f -path '*/lib/linux/aarch64/libunwind.a' -print -quit)"
-          test -n "$LIBUNWIND"
-          SYSROOT_API_LIB="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/23"
-          mkdir -p "$SYSROOT_API_LIB"
-          ln -sf "$LIBUNWIND" "$SYSROOT_API_LIB/libunwind.a"
-          test -s "$SYSROOT_API_LIB/libunwind.a"
-          echo "NDK_LIBUNWIND=$LIBUNWIND" >> "$GITHUB_ENV"
+
       - name: Generate dependency lockfile
         run: cargo generate-lockfile
-      - name: Downgrade lockfile format for cargo-quad-apk
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          path = Path("Cargo.lock")
-          text = path.read_text(encoding="utf-8")
-          updated, count = re.subn(r"(?m)^version = 4$", "version = 3", text, count=1)
-          if count != 1:
-              raise SystemExit("Expected Cargo.lock format version 4 exactly once")
-          path.write_text(updated, encoding="utf-8")
-          PY
-          head -n 4 Cargo.lock
+
       - name: Check Rust project
         run: cargo check --locked
+
       - name: Run Rust tests
         run: cargo test --locked
-      - name: Install Macroquad APK packager
-        run: cargo install cargo-quad-apk --locked
+
+      - name: Install maintained Macroquad APK packager
+        run: |
+          cargo +1.95.0 install --locked \
+            --git https://github.com/hoklims/cargo-quad-apk \
+            --rev bdb61325ce1aecf09ed8969690f53c86c846c118
+
       - name: Build release APK
-        run: cargo quad-apk build --release
+        run: cargo +1.95.0 quad-apk build --release
+
       - name: Locate and verify APK
         id: apk
         shell: bash
@@ -102,16 +76,19 @@ jobs:
           test -s "$APK"
           mkdir -p dist
           cp "$APK" dist/TITAN-arm64.apk
+
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/apksigner" verify --verbose dist/TITAN-arm64.apk
           "$BUILD_TOOLS/aapt" dump badging dist/TITAN-arm64.apk | tee dist/APK-METADATA.txt
           grep -Fq "package: name='com.titan.sandbox'" dist/APK-METADATA.txt
           grep -Fq "launchable-activity:" dist/APK-METADATA.txt
+
           unzip -Z1 dist/TITAN-arm64.apk > dist/APK-CONTENTS.txt
           grep -Fq "lib/arm64-v8a/" dist/APK-CONTENTS.txt
           sha256sum dist/TITAN-arm64.apk | tee dist/SHA256SUMS.txt
           echo "path=dist/TITAN-arm64.apk" >> "$GITHUB_OUTPUT"
-      - name: Upload installable APK
+
+      - name: Upload verified installable APK
         uses: actions/upload-artifact@v4
         with:
           name: TITAN-Android-ARM64-APK
