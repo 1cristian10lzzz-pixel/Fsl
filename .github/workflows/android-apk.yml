@@ -49,7 +49,7 @@ jobs:
       - name: Install Macroquad APK packager
         run: cargo install cargo-quad-apk --locked
       - name: Build release APK
-        run: cargo quad-apk build --release --target aarch64-linux-android
+        run: cargo quad-apk build --release
       - name: Locate and verify APK
         id: apk
         shell: bash
