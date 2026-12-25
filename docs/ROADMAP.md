@@ -9,10 +9,12 @@ La auditoría comparativa con Minefade está en `docs/MINEFADE_TECHNICAL_BENCHMA
 - [x] Generación de relieve determinista y suave con semilla.
 - [x] Raycasting voxel DDA para selección exacta de bloques.
 - [ ] Separar núcleo de simulación, plataforma y presentación.
-- [ ] Malla por chunk, culling de caras y greedy meshing.
+- [x] Greedy mesher CPU con culling de caras internas, fusión de rectángulos y consulta de bloques vecinos.
+- [ ] Integrar las mallas en GPU, limitar índices por lote y evitar el dibujado individual de cubos.
 - [ ] Invalidación por revisión; ninguna malla vieja puede sobrevivir a una edición.
 - [ ] Pruebas de caras fantasma, caras ausentes, costuras, transparencia y límites.
-- [ ] Persistencia versionada, atómica y recuperable.
+- [x] Núcleo de guardado binario versionado, con checksum y reemplazo atómico probado.
+- [ ] Integrar guardado/carga con mundos activos, autosave, recuperación y migraciones.
 - [ ] Pruebas host y smoke test Android real.
 
 ## Fase 2 — Mecánicas
