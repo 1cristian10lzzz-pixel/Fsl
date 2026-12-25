@@ -58,9 +58,10 @@ pub fn build_greedy_mesh(
                     b[axis] += 1;
                     let block_a = block_at(a[0], a[1], a[2]);
                     let block_b = block_at(b[0], b[1], b[2]);
-                    let face = if renderable(block_a) && !occludes(block_b) {
+                    let water_pair = block_a == BlockId::Water && block_b == BlockId::Water;
+                    let face = if !water_pair && renderable(block_a) && !occludes(block_b) {
                         Some((block_a, 1))
-                    } else if renderable(block_b) && !occludes(block_a) {
+                    } else if !water_pair && renderable(block_b) && !occludes(block_a) {
                         Some((block_b, -1))
                     } else {
                         None
@@ -179,5 +180,13 @@ mod tests {
             else { BlockId::Air }
         });
         assert_eq!(mesh.visible_face_area(), 11);
+    }
+
+    #[test]
+    fn adjacent_water_blocks_hide_their_internal_face() {
+        let mesh = build_greedy_mesh(|x, y, z| {
+            if (x == 0 || x == 1) && y == 0 && z == 0 { BlockId::Water } else { BlockId::Air }
+        });
+        assert_eq!(mesh.visible_face_area(), 10);
     }
 }
