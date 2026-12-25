@@ -63,24 +63,10 @@ jobs:
           BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           "$BUILD_TOOLS/apksigner" verify --verbose dist/TITAN-arm64.apk
           "$BUILD_TOOLS/aapt" dump badging dist/TITAN-arm64.apk | tee dist/APK-METADATA.txt
-          grep -q "package: name='com.titan.sandbox'" dist/APK-METADATA.txt
-          grep -q "^launchable-activity:" dist/APK-METADATA.txt
+          grep -Fq "package: name='com.titan.sandbox'" dist/APK-METADATA.txt
+          grep -Fq "launchable-activity:" dist/APK-METADATA.txt
           unzip -Z1 dist/TITAN-arm64.apk > dist/APK-CONTENTS.txt
-          grep -q '^lib/arm64-v8a/.*\.so
-          sha256sum dist/TITAN-arm64.apk | tee dist/SHA256SUMS.txt
-          echo "path=dist/TITAN-arm64.apk" >> "$GITHUB_OUTPUT"
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TITAN-Android-ARM64-APK
-          path: |
-            dist/TITAN-arm64.apk
-            dist/SHA256SUMS.txt
-            dist/APK-METADATA.txt
-            dist/APK-CONTENTS.txt
-          if-no-files-found: error
-          retention-days: 30
- dist/APK-CONTENTS.txt
+          grep -Fq "lib/arm64-v8a/" dist/APK-CONTENTS.txt
           sha256sum dist/TITAN-arm64.apk | tee dist/SHA256SUMS.txt
           echo "path=dist/TITAN-arm64.apk" >> "$GITHUB_OUTPUT"
       - name: Upload installable APK
