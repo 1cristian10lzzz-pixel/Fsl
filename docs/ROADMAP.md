@@ -1,35 +1,45 @@
 # Hoja de ruta de TITÁN
 
-## Fase 1 — Fundamentos del motor
+La auditoría comparativa con Minefade está en `docs/MINEFADE_TECHNICAL_BENCHMARK.md`.
+
+## Fase 1 — Motor y cimientos
 - [x] Proyecto Rust independiente y prototipo 3D inicial.
-- [x] Terreno de bloques determinista y cámara de juego.
-- [x] Movimiento básico y edición elemental de bloques.
-- [ ] Sistema de chunks con límites y datos persistentes.
-- [ ] Malla por chunk, greedy meshing y pruebas de caras.
-- [ ] Guardado/carga versionados y recuperación ante interrupciones.
-- [ ] Pruebas automatizadas y profiling en Android real.
+- [x] CI Android ARM64 configurada.
+- [ ] Separar núcleo de simulación, plataforma y presentación.
+- [ ] Tipos de bloque, materiales, regiones y chunks con límites explícitos.
+- [ ] Malla por chunk, culling de caras y greedy meshing.
+- [ ] Invalidación por revisión; ninguna malla vieja puede sobrevivir a una edición.
+- [ ] Pruebas de caras fantasma, caras ausentes, costuras, transparencia y límites.
+- [ ] Persistencia versionada, atómica y recuperable.
+- [ ] Pruebas host y smoke test Android real.
 
 ## Fase 2 — Mecánicas
-- Inventario, hotbar, minería, colocación y crafting.
-- Salud, hambre, daño y progresión de supervivencia.
-- Colisiones robustas y físicas de jugador.
+- Inventario, hotbar, selección, minería, colocación y crafting basado en recetas.
+- Colisiones, movimiento, salto, caída y físicas consistentes.
+- Salud, hambre, daño, muerte, reaparición y progresión.
 
 ## Fase 3 — Mundo y contenido
-- Biomas, cuevas, minerales, estructuras y generación asíncrona.
-- Un único generador activo; mundos antiguos conservan chunks guardados y ediciones.
-- Flora, fauna, criaturas y ciclo ambiental.
+- Un único generador procedural determinista activo.
+- Biomas, relieve, costas, ríos, cuevas, acuíferos, minerales y estructuras.
+- Streaming asíncrono de chunks, prioridades, cancelación y límites de memoria.
+- Vegetación y estructuras continuas entre fronteras de chunks.
+- Compatibilidad de mundos guardados y conservación de ediciones del jugador.
 
-## Fase 4 — Sistemas avanzados
-- IA, animaciones, audio, clima, agua y efectos.
-- API de mods con límites de seguridad.
-- Multijugador cliente-servidor real.
+## Fase 4 — Entidades y sistemas avanzados
+- Entidades, modelos validados, esqueletos, animaciones y controladores.
+- IA por estados, navegación y presupuesto de simulación por distancia.
+- Agua, fluidos, clima, iluminación y audio espacial.
+- Mods con manifiesto, dependencias, conflictos, permisos y rollback.
+- Multijugador LAN/online con autoridad de servidor y protocolo versionado.
 
-## Fase 5 — Calidad y rendimiento
-- Vulkan principal si la matriz de dispositivos lo permite; fallback GLES.
-- Culling, LOD, greedy meshing, gestión de memoria/GPU.
-- Pruebas de estrés, dispositivos Android de gama baja y estabilidad térmica.
+## Fase 5 — Android, interfaz y optimización
+- UI táctil profesional, multitouch, zonas seguras y escalado.
+- Perfilado de CPU/GPU/memoria, LOD, culling, batching y streaming.
+- Vulkan si la matriz de dispositivos lo justifica; GLES como fallback.
+- Pruebas en dispositivos de distintas capacidades y sesiones prolongadas.
 
-## Fase 6 — Entrega
-- QA funcional y de rendimiento.
-- APK firmado de release, versionado y notas de cambios.
-- Verificación de instalación, inicio, partida y guardado en dispositivos.
+## Fase 6 — Calidad y entrega
+- CI reproducible, pruebas unitarias, integración, fuzzing y smoke tests.
+- Verificación de firma, instalación, inicio, juego, guardado y recuperación.
+- APK release ARM64 y, si es viable, otras ABI.
+- Notas de versión, hashes y evidencia de pruebas.

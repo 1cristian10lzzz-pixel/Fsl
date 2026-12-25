@@ -1,26 +1,27 @@
 # TITÁN
 
-TITÁN es un sandbox 3D original para Android, desarrollado desde cero y separado de Minefade. Su objetivo es evolucionar hacia un juego completo de exploración, supervivencia y construcción.
+TITÁN es un sandbox 3D original para Android, centrado en exploración, supervivencia y construcción. El código de Minefade 1.0 entregado por el usuario se usa como referencia técnica para establecer una barra de calidad más alta; TITÁN mantiene su propio producto, paquete, datos y evolución.
 
-## Estado actual
+## Estado real
 
-Esta primera base contiene un prototipo 3D ejecutable: terreno determinista de bloques, cámara en primera persona, movimiento, selección de bloques y controles táctiles en pantalla para romper/colocar. **No representa todavía el juego completo**: guardado, inventario, crafting, biomas, entidades, multijugador, mods y optimización avanzada están planificados para fases posteriores.
+La rama contiene actualmente un prototipo 3D inicial en Rust. Aún no es un juego completo. Faltan, entre otros, chunks persistentes, renderer de mallas, colisiones, inventario, crafting, supervivencia, biomas completos, entidades, IA, guardado, multijugador y mods.
 
-## Ejecutar en escritorio
+## Compilar
 
 ```sh
+cargo check
+cargo test
 cargo run --release
 ```
 
-Controles: WASD/flechas para moverse; Espacio/Shift para subir y bajar; Q/E para girar; R/F para inclinar la cámara; 1-3 para seleccionar bloque; clic derecho para romper. En pantalla hay controles táctiles de movimiento, romper y colocar.
-
 ## Android
 
-El workflow de GitHub Actions compila el APK para ARM64 y publica el archivo como artefacto de la ejecución. Requiere Android SDK/NDK y el target Rust Android, instalados automáticamente por CI.
+GitHub Actions configura JDK 17, Rust, Android SDK/NDK y cargo-apk; valida el crate y sus tests antes de generar el APK ARM64. El APK solo se considerará entregable después de verificar su compilación, firma, instalación e inicio en Android.
 
-## Principios del proyecto
+## Reglas
 
-- Proyecto independiente; no reutiliza código ni sistemas de Minefade.
+- Minefade es referencia técnica, no un permiso para copiar módulos sin revisar su contrato y dependencias.
 - Una sola implementación activa del generador de terreno.
-- Sistemas sustituidos solo después de pruebas.
-- No declarar una fase terminada sin compilación y pruebas verificables.
+- No retirar ni sustituir sistemas funcionales sin pruebas de equivalencia.
+- No declarar funciones completas por existir código: deben compilarse y probarse.
+- No presentar un APK vacío, roto o no verificado como entrega final.
