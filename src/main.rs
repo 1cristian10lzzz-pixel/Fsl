@@ -2,6 +2,7 @@ use macroquad::prelude::*;
 use std::collections::HashSet;
 mod physics;
 mod raycast;
+mod save;
 mod world;
 
 const WORLD_RADIUS: i32 = 12;
