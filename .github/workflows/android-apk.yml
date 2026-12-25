@@ -42,6 +42,21 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
       - name: Generate dependency lockfile
         run: cargo generate-lockfile
+      - name: Downgrade lockfile format for cargo-quad-apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("Cargo.lock")
+          text = path.read_text(encoding="utf-8")
+          updated, count = re.subn(r"(?m)^version = 4$", "version = 3", text, count=1)
+          if count != 1:
+              raise SystemExit("Expected Cargo.lock format version 4 exactly once")
+          path.write_text(updated, encoding="utf-8")
+          PY
+          head -n 4 Cargo.lock
       - name: Check Rust project
         run: cargo check --locked
       - name: Run Rust tests
