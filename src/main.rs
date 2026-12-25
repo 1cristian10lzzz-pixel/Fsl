@@ -150,10 +150,13 @@ async fn main() {
         draw_text("MOVER", joystick.x - 25.0, joystick.y + 5.0, 15.0, WHITE);
         let break_rect = Rect::new(sw - 148.0, sh - 108.0, 62.0, 62.0);
         let place_rect = Rect::new(sw - 76.0, sh - 108.0, 62.0, 62.0);
+        let jump_rect = Rect::new(sw - 112.0, sh - 178.0, 96.0, 56.0);
         draw_rectangle(break_rect.x, break_rect.y, break_rect.w, break_rect.h, Color::from_rgba(130, 55, 48, 220));
         draw_rectangle(place_rect.x, place_rect.y, place_rect.w, place_rect.h, Color::from_rgba(48, 112, 70, 220));
         draw_text("ROMPER", break_rect.x + 5.0, break_rect.y + 36.0, 14.0, WHITE);
         draw_text("PONER", place_rect.x + 8.0, place_rect.y + 36.0, 14.0, WHITE);
+        draw_rectangle(jump_rect.x, jump_rect.y, jump_rect.w, jump_rect.h, Color::from_rgba(50, 92, 145, 220));
+        draw_text("SALTAR", jump_rect.x + 18.0, jump_rect.y + 34.0, 16.0, WHITE);
 
         if is_mouse_button_down(MouseButton::Left) {
             let (mx, my) = mouse_position();
@@ -192,8 +195,19 @@ async fn main() {
                         message = "Bloque colocado".to_string();
                     }
                 }
-            } else if mx > 150.0 && my < sh - 120.0 {
-                yaw += 0.08;
+            } else if jump_rect.contains(vec2(mx, my)) {
+                if grounded {
+                    vertical_velocity = 8.5;
+                    grounded = false;
+                }
+            }
+        }
+        if is_mouse_button_down(MouseButton::Left) {
+            let (mx, my) = mouse_position();
+            if mx > 150.0 && my < sh - 120.0 {
+                let delta = mouse_delta();
+                yaw += delta.x * 0.006;
+                pitch = (pitch - delta.y * 0.006).clamp(-1.2, 1.2);
             }
         }
         if is_mouse_button_pressed(MouseButton::Right) {
